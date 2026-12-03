@@ -28,7 +28,7 @@
     ? {list_assistants: 'Przejrzała asystentów', read_assistant: 'Przeczytała asystenta', workspace_guide: 'Sprawdziła uprawnienia', list_knowledge: 'Przejrzała artykuły', read_knowledge: 'Przeczytała artykuł', search_knowledge: 'Przeszukała wiedzę'}
     : {list_assistants: 'Listed the assistants', read_assistant: 'Read the assistant', workspace_guide: 'Checked permissions', list_knowledge: 'Listed articles', read_knowledge: 'Read an article', search_knowledge: 'Searched knowledge'};
   let LABELS = {};
-  import('/lib/assistant-change.js?v=1').then(m => { LABELS = m.LABELS; }).catch(() => {});
+  import('/lib/assistant-change.js?v=2').then(m => { LABELS = m.LABELS; }).catch(() => {});
   const label = f => LABELS[f] || String(f || '').replace(/([A-Z])/g, ' $1').toLowerCase();
   const CHN = {web: pl ? 'czat na stronie' : 'website chat', email: 'email', instagram: 'Instagram', messenger: 'Messenger', whatsapp: 'WhatsApp'};
   const botName = id => (window.__flowKaelia?.name?.(id)) || (pl ? 'asystenta' : 'the assistant');
@@ -94,7 +94,7 @@
   async function preview(card, a) {
     if (a.field === undefined) return;
     try {
-      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=1');
+      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=2');
       const draft = window.__flowKaelia?.draft(a.id); if (!draft) return;
       const {before, after} = applyAssistantChange(draft, a);
       const show = v => typeof v === 'string' ? (v.length > 1200 ? (a.operation === 'append' ? '…' + v.slice(-1200) : v.slice(0, 1200) + '…') : v || '—') : JSON.stringify(v);

@@ -130,3 +130,13 @@
   paint().catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) paint().catch(() => {}); });
 })();
+
+// Code design: say at once when the widget CSS would be refused
+(() => {
+  const area = document.getElementById('custom-css'), out = document.getElementById('css-problem');
+  if (!area || !out) return;
+  import('/lib/assistant-change.js?v=2').then(({cssProblem}) => {
+    const check = () => { out.textContent = cssProblem(area.value); area.toggleAttribute('aria-invalid', !!out.textContent); };
+    ['input', 'focus', 'change'].forEach(evt => area.addEventListener(evt, check));
+  }).catch(() => {});
+})();

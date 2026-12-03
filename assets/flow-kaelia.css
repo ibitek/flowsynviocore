@@ -277,3 +277,10 @@ html[data-theme] .home-kaelia>button{height:42px;padding:0 18px;border:0;border-
 html[data-theme] .home-kaelia-chips button{height:32px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--soft);font:inherit;font-size:13px;cursor:pointer}
 html[data-theme] .home-kaelia-chips button:hover{background:var(--hover);color:var(--ink)}
 @media (max-width:640px){.home-kaelia{grid-template-columns:auto 1fr}.home-kaelia>button{grid-column:1/-1}.home-kaelia-chips{padding-left:0}}
+/* Code design (CSS) in Look */
+.code-design textarea{width:100%;min-height:180px;resize:vertical;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;background:var(--field);color:var(--ink);border:1px solid var(--line-strong,#333336);border-radius:12px;padding:10px 12px}
+.code-design textarea[aria-invalid]{border-color:var(--danger)}
+.css-problem{color:var(--danger);min-height:0}
+.css-problem:empty{display:none}
+.code-design .style-fields{display:flex!important;flex-direction:column;gap:8px}
+.code-design .style-fields label{display:flex;flex-direction:column;gap:6px;width:100%}
