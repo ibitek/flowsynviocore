@@ -14,7 +14,7 @@
   $('#help-context').textContent=(bot?.name||'Assistant')+' · '+(isWhatsApp?'WhatsApp':isMessenger?'Messenger':instagram?'Instagram DM':'Website chat');
   $('#test-dialog').dataset.channel=$('#test-dock').dataset.channel=c.channel||'web';
 const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[data-panel="publish"] .intro');
-  channelNotice('channel-summary',connectIntro,isWhatsApp?'WhatsApp is this assistant’s channel. Connect a registered Cloud API number. Existing personal WhatsApp accounts cannot be linked here.':isMessenger?'Messenger is this assistant’s channel. Connect your Facebook Page below. Page credentials are encrypted by SYNVIO/APP.':instagram?'Instagram DM is this assistant’s channel. Connect the account securely through SYNVIO/APP; Meta credentials are never stored in FLOW.':'Website chat is this assistant’s channel. Connect Workspace only when you want people to take over conversations.');
+  channelNotice('channel-summary',connectIntro,isWhatsApp?'WhatsApp is this assistant’s channel. Connect a registered Cloud API number. Existing personal WhatsApp accounts cannot be linked here.':isMessenger?'Messenger is this assistant’s channel. Connect your Facebook Page below. Page credentials are encrypted by SYNVIO/APP.':instagram?'Instagram DM is this assistant’s channel. Connect the account securely through SYNVIO/APP; Meta credentials are never stored in FLOW.':'Website chat is this assistant’s channel. Your team can take over from Inbox whenever you want.');
   let instagramControl=$('#instagram-connection');if(instagram&&!isMessenger&&!isWhatsApp&&!instagramControl){instagramControl=document.createElement('div');instagramControl.id='instagram-connection';instagramControl.className='instagram-connection';instagramControl.innerHTML='<div><h3>Instagram Direct Messages</h3><p id="instagram-account-status">Checking connection…</p></div><div class="row"><button type="button" id="connect-instagram" class="primary">Connect Instagram</button><button type="button" id="disconnect-instagram" hidden>Disconnect Instagram</button><button type="button" id="refresh-instagram">Refresh status</button></div>';$('[data-panel="connect"] .card').before(instagramControl);$('#connect-instagram').onclick=()=>buttonAction($('#connect-instagram'),'Opening secure connection…','Connected',startInstagramConnect);$('#disconnect-instagram').onclick=disconnectInstagram;$('#refresh-instagram').onclick=()=>buttonAction($('#refresh-instagram'),'Checking…','Updated',loadInstagramStatus);}
   if(instagramControl){instagramControl.hidden=!instagram||isMessenger||isWhatsApp;if(instagram&&!isMessenger&&!isWhatsApp)void loadInstagramStatus().catch(()=>{});}
   const origin=$('[data-config="origins"]'),embed=$('#embed'),copy=$('#copy-embed');
@@ -22,7 +22,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
   window.SynvioWhatsApp?.mount({visible:isWhatsApp,botId:bot?.id,sb,parent:$('[data-panel="connect"] .card')});
   origin.closest('label').hidden=instagram;embed.closest('label').hidden=instagram;copy.hidden=instagram;
   const embedHint=copy.nextElementSibling;if(embedHint?.tagName==='P')embedHint.hidden=instagram;
-  channelNotice('channel-publish-note',publishIntro,isWhatsApp?'Publish WhatsApp settings after connecting a number and Workspace. Automatic replies are controlled in Connections.':isMessenger?'Publish the Messenger assistant here. Connect a Facebook Page in Connections; Messenger does not use an embed code.':instagram?'Publish the assistant settings here. Manage the connected Instagram account in Connections. Instagram does not use a website widget or embed code.':'Publish the saved draft after adding the website origin. The embed code below is unique to this assistant.');
+  channelNotice('channel-publish-note',publishIntro,isWhatsApp?'Publish WhatsApp settings after connecting a number. Automatic replies are controlled in Connections.':isMessenger?'Publish the Messenger assistant here. Connect a Facebook Page in Connections; Messenger does not use an embed code.':instagram?'Publish the assistant settings here. Manage the connected Instagram account in Connections. Instagram does not use a website widget or embed code.':'Publish the saved draft after adding the website origin. The embed code below is unique to this assistant.');
   $('#publish').textContent=isWhatsApp?'Publish WhatsApp settings':isMessenger?'Publish Messenger settings':instagram?'Publish Instagram settings':'Publish saved draft';
   setButtonIcon('test','play','Test conversation');
  }
@@ -97,7 +97,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
   try{const result=await instagramRequest('status?botId='+encodeURIComponent(requestedBot));if(bot?.id!==requestedBot||requestId!==instagramStatusRequest)return;
    instagramConnections=(result.connections||[]).filter(item=>item.status==='active'&&!item.disconnected_at&&item.id);
    const connection=instagramConnections[0];
-   if(connection){const expired=connection.token_expires_at&&Date.parse(connection.token_expires_at)<=Date.now();status.textContent=(expired?'Authorization expired':'Connected')+(connection.instagram_username?' as @'+connection.instagram_username:'')+'. '+(expired?'Reconnect Instagram to receive and send messages.':(bot.published?'Assistant published. Complete webhook setup in Meta to receive messages.':'Publish this assistant to enable replies.')+' '+(bot.connected?'Workspace is connected.':'Connect Workspace below to enable team handoff.'));button.textContent='Reconnect Instagram';disconnect.hidden=false;}
+   if(connection){const expired=connection.token_expires_at&&Date.parse(connection.token_expires_at)<=Date.now();status.textContent=(expired?'Authorization expired':'Connected')+(connection.instagram_username?' as @'+connection.instagram_username:'')+'. '+(expired?'Reconnect Instagram to receive and send messages.':(bot.published?'Assistant published. Complete webhook setup in Meta to receive messages.':'Publish this assistant to enable replies.')+' '+'Your team can take over in Inbox.');button.textContent='Reconnect Instagram';disconnect.hidden=false;}
    else{status.textContent='No Instagram account connected. Connect an account, then publish the assistant.';button.textContent='Connect Instagram';}
   }catch(error){if(bot?.id===requestedBot&&requestId===instagramStatusRequest)status.textContent=error.message+' Use Refresh status to try again.';throw error;}
  }
@@ -140,8 +140,11 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  function dirtyState(){knowledgeCount();dirty=true;$('#save-state').textContent='Unsaved changes';clearTimeout(autoTimer);autoTimer=setTimeout(autosave,1600);}
  // Quiet save of the draft (never the live bot). It keeps the revision current without redrawing fields, so typing in progress is safe.
  function autosave(){if(!bot||!dirty)return;saveChain=saveChain.catch(()=>{}).then(async()=>{if(!bot||!dirty)return;const owner=bot.id,snapshot=JSON.stringify(c);$('#save-state').textContent='Saving…';try{const r=await action('save',{config:c});if(!bot||owner!==bot.id)return;remember(r.bot);if(JSON.stringify(c)===snapshot){dirty=false;$('#save-state').textContent='Draft saved';if(!$('#test-dock').hidden)startTest();}else{$('#save-state').textContent='Unsaved changes';clearTimeout(autoTimer);autoTimer=setTimeout(autosave,800);}}catch(e){$('#save-state').textContent='Unsaved changes';notice(e.message);}});return saveChain;}
+ // One account is both Flow and Workspace: every assistant is linked to Inbox automatically, nothing to connect.
+ const linking=new Set();
+ function linkInbox(){if(!bot||bot.connected||linking.has(bot.id))return;const id=bot.id;linking.add(id);action('connect',{connected:true}).then(r=>{if(!r?.bot)return;remember(r.bot);if(bot&&bot.id===id&&!dirty)fill();}).catch(()=>linking.delete(id));}
  function fill(){if(helpBot&&helpBot!==bot.id){showHelp(false);helpHistory=[];helpRequest=null;helpBot=null;$('#help-log').replaceChildren();}c=structuredClone(bot.draft);c.teamOnline??=true;c.ticketIntroEnabled??=true;c.spamProtection??=true;c.spamMinutes??=1;c.spamBurst??=6;c.spamPerMinute??=10;$('[data-ig-routing]').hidden=c.channel!=='instagram';$('[data-messenger-routing]').hidden=c.channel!=='messenger';knowledgeCount();renderNodes();$('#handoff-toggle').disabled=!bot.connected;$('#handoff-toggle').checked=c.mode!=='ai';dirty=false;$('#secret-box').hidden=true;$('#secret').value='';$('#save-state').textContent='Draft saved';all('[data-config]').forEach(x=>{if(x.type==='checkbox')x.checked=!!c[x.dataset.config];else x.value=c[x.dataset.config]??'';});$('#cards').value=(c.cards||[]).map(x=>x.title+' | '+x.text).join('\n');
-  $('#connection-state').textContent=bot.connected?'Connected to your company':'Not connected';$('#connect').textContent=bot.connected?'Disconnect':'Connect Workspace';
+  linkInbox();
   all('[data-config="mode"] option').forEach(x=>x.disabled=x.value!=='ai'&&!bot.connected);$('#live-state').textContent=bot.published?'Live · published version':'Offline';
   const target=c.format==='inline'?' data-target="#synvio-chat"':'';
   $('#embed').value=['instagram','messenger'].includes(c.channel)?'':(c.format==='inline'?'<div id="synvio-chat"></div>\n':'')+`<script src="${location.origin}/js/flow-widget.js" data-bot="${bot.id}"${target} defer><\/script>`;
@@ -167,7 +170,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  }
  function download(name,text,type='text/plain'){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function confirmDelete(item){return new Promise(resolve=>{const d=document.createElement('dialog');d.className='delete-dialog';const h=document.createElement('h2');h.textContent='Delete '+item.name+'?';const p=document.createElement('p');p.textContent='The bot will be archived, its widget will stop, and API keys will be revoked. Conversation records are retained. You cannot restore this bot from the studio.';const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';label.append(check,document.createTextNode(' I understand that I cannot undo this action in Flow.'));const cancel=document.createElement('button');cancel.textContent='Cancel';const remove=document.createElement('button');remove.textContent='Delete bot';remove.disabled=true;check.onchange=()=>remove.disabled=!check.checked;let answer=false;cancel.onclick=()=>d.close();remove.onclick=()=>{answer=true;d.close();};d.onclose=()=>{d.remove();resolve(answer);};d.append(h,p,label,cancel,remove);document.body.append(d);d.showModal();});}
- function renderAgents(){const list=$('#agent-list');list.replaceChildren();$('#home-total').textContent=bots.length;$('#home-live').textContent=bots.filter(b=>b.published).length;$('#home-connected').textContent=bots.filter(b=>b.connected).length;
+ function renderAgents(){const list=$('#agent-list');list.replaceChildren();$('#home-total').textContent=bots.length;$('#home-live').textContent=bots.filter(b=>b.published).length;
  if(!bots.length){const p=document.createElement('p');p.className='agent-empty';p.textContent='Create your first assistant, add approved knowledge, test it, then publish it on your website.';list.append(p);}
  const openBot=item=>guarded(async()=>{if(show(item.id))refreshQuietly();else await load(item.id);});
  const closeMenus=()=>document.querySelectorAll('.agent-menu').forEach(m=>{m.hidden=true;m.parentElement.querySelector('.kebab')?.setAttribute('aria-expanded','false');});
@@ -180,7 +183,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
   const menu=document.createElement('div');menu.className='agent-menu';menu.hidden=true;const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='Delete assistant';menu.append(remove);
   const right=document.createElement('div');right.className='agent-right';right.append(pill,kebab,menu);top.append(badge,right);
   const title=document.createElement('h3');title.textContent=item.name;
-  const state=document.createElement('p');state.className='agent-meta';state.textContent=item.connected?'Handoff to your team is on':'AI only · not connected to Workspace';
+  const state=document.createElement('p');state.className='agent-meta';state.textContent=item.connected?'Your team can take over':'AI only';
   kebab.onclick=e=>{e.stopPropagation();const wasHidden=menu.hidden;closeMenus();menu.hidden=!wasHidden;kebab.setAttribute('aria-expanded',String(wasHidden));};
   remove.onclick=e=>{e.stopPropagation();menu.hidden=true;guarded(async()=>{if(!await confirmDelete(item))return;await call({action:'delete',botId:item.id,revision:item.revision});await load();});};
   card.onclick=e=>{if(e.target.closest('.kebab,.agent-menu'))return;openBot(item);};
@@ -224,7 +227,6 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  $('#test-restart').onclick=()=>guarded(async()=>{if(dirty)await save();startTest();});
  $('#test-close').onclick=closeTest;
  all('[data-close]').forEach(b=>b.onclick=()=>{document.getElementById(b.dataset.close).close();if(b.dataset.close==='test-dialog'){testWidget?.destroy();testWidget=null;}});
- $('#connect').onclick=()=>buttonAction($('#connect'),'Connecting…','✓ Updated',async()=>{if(dirty)await save();const r=await action('connect',{connected:!bot.connected});remember(r.bot);fill();});
  $('#publish').onclick=()=>buttonAction($('#publish'),'Publishing…','✓ Published',async()=>{if(dirty)throw Error('Save the draft first, then publish.');const r=await action('publish');remember(r.bot);fill();});
  $('#offline').onclick=()=>buttonAction($('#offline'),'Updating…','✓ Offline',async()=>{const r=await action('offline');remember(r.bot);fill();});
  $('#copy-embed').onclick=()=>buttonAction($('#copy-embed'),'Copying…','✓ Copied',async()=>{await navigator.clipboard.writeText($('#embed').value);});
@@ -256,13 +258,4 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  guarded(async()=>{if(!sb)throw Error('Authentication is not configured.');const params=new URLSearchParams(location.search);await load(params.get('bot'));await resumeMessengerOAuth(params);if(params.get('instagram')==='connected')notice('Instagram account connected securely. Next, send a test DM to verify webhook routing.');else if(params.get('instagram')==='cancelled')notice('Instagram connection was cancelled. No account was connected.');});
 })();
 
-// Load the optional Commerce panel after FLOW has mounted its connect view.
-// Keeping this as a separate asset avoids coupling the existing studio logic
-// to Shopify and keeps the same gateway usable by Workspace and FLOW.
-if (!document.querySelector('script[data-commerce-client]')) {
-  const commerceScript = document.createElement('script');
-  commerceScript.src = '/js/commerce-client.js?v=8';
-  commerceScript.dataset.commerceClient = 'true';
-  commerceScript.defer = true;
-  document.head.append(commerceScript);
-}
+// The optional Shopify panel is not part of the assistant studio.
