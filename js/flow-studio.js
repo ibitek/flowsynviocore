@@ -130,6 +130,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
   homeNotice.replaceChildren();homeNotice.hidden=!t;
   if(t){const message=document.createElement('p');message.textContent=t;homeNotice.append(message);if(/sign.in|administrator|authentication/i.test(t)){const login=document.createElement('a');login.href='/login.html?next=/';login.textContent='Sign in as administrator';homeNotice.append(login);}}
  };
+ async function deleteBot(item){try{await call({action:'delete',botId:item.id,revision:item.revision});}catch(e){if(e.code!=='OPEN_CONVERSATIONS')throw e;if(!await window.synvioConfirm(e.message.replace(/ Close (it|them) in Inbox, then delete the assistant.$/,'')+' Close '+(/ 1 conversation /.test(e.message)?'it':'them')+' and delete the assistant? The conversation records are kept.',{title:'Conversations still open',ok:'Close and delete',danger:true}))throw Object.assign(Error('Not deleted: '+e.message),{code:'CANCELLED'});await call({action:'delete',botId:item.id,revision:item.revision,closeOpen:true});}}
  async function call(body){const {data}=await sb.auth.getSession();if(!data.session){location.href='/login.html?next=/';throw Error('Sign in first.');}let response;
   try{response=await fetch('/api/flow',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+data.session.access_token},body:JSON.stringify(body)});}catch{throw Object.assign(Error('Connection lost. Retry the same action.'),{code:'NETWORK'});}
   const r=await response.json();if(!response.ok)throw Object.assign(Error(r.error||'Request failed'),{code:r.code});return r;
@@ -175,7 +176,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
    return r.bot.id;},
   // delete_assistant: archive it (widget stops, keys revoked, conversations kept)
   async remove(id){const item=bots.find(b=>b.id===id);if(!item)throw Error('This assistant is not in the list. Refresh Flow.');if(bot&&bot.id===id){if(dirty)await autosave();home();}
-   const fresh=bots.find(b=>b.id===id);await call({action:'delete',botId:id,revision:fresh.revision});await load();}};
+   const fresh=bots.find(b=>b.id===id);await deleteBot(fresh);await load();}};
  function show(id){const b=bots.find(x=>x.id===id);if(!b)return false;if(bot&&bot.id!==b.id&&typeof closeTest==='function')closeTest();bot=b;$('#agent-home').hidden=true;$('#editor').hidden=false;$('#bots').value=b.id;fill();return true;}
  function home(){bot=null;renderAgents();$('#agent-home').hidden=false;$('#editor').hidden=true;$('#help-dialog').hidden=true;widget?.destroy();}
  const refreshQuietly=()=>call({action:'list'}).then(r=>{if(r.role!=='admin')return;bots=r.bots;if(!bot){$('#bots').replaceChildren(...bots.map(b=>new Option(b.name,b.id)));renderAgents();}}).catch(()=>{});
@@ -203,7 +204,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
   const title=document.createElement('h3');title.textContent=item.name;
   const sub=document.createElement('p');sub.className='agent-channel';sub.textContent=channel;const state=document.createElement('p');state.className='agent-meta';const stateText=document.createElement('span');stateText.textContent=item.connected?'Your team can take over':'AI only';const openHint=document.createElement('span');openHint.className='open';openHint.textContent='Open →';state.append(stateText,openHint);
   kebab.onclick=e=>{e.stopPropagation();const wasHidden=menu.hidden;closeMenus();menu.hidden=!wasHidden;kebab.setAttribute('aria-expanded',String(wasHidden));};
-  remove.onclick=e=>{e.stopPropagation();menu.hidden=true;guarded(async()=>{if(!await confirmDelete(item))return;await call({action:'delete',botId:item.id,revision:item.revision});await load();});};
+  remove.onclick=e=>{e.stopPropagation();menu.hidden=true;guarded(async()=>{if(!await confirmDelete(item))return;await deleteBot(item);await load();});};
   card.onclick=e=>{if(e.target.closest('.kebab,.agent-menu'))return;openBot(item);};
   card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openBot(item);}};
   card.append(top,title,sub,state);list.append(card);}
