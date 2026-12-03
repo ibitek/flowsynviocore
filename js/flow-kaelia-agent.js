@@ -70,6 +70,8 @@
   function setOpen(value) {
     drawer.dataset.open = String(value); drawer.inert = !value; document.body.classList.toggle('fk-open', value);
     launchers().forEach(b => b.setAttribute('aria-expanded', String(value)));
+    // Kaelia and the test conversation share the right column: one closes the other
+    if (value) { const dock = document.getElementById('test-dock'); if (dock && !dock.hidden) document.getElementById('test-close')?.click(); }
     if (value) { document.getElementById('help-dialog')?.setAttribute('hidden', ''); document.getElementById('editor')?.classList.remove('assistant-open'); render(); setTimeout(() => input.focus(), 50); syncThread(); }
   }
   const toggle = e => { e?.preventDefault(); e?.stopImmediatePropagation(); setOpen(drawer.dataset.open !== 'true'); };
@@ -83,6 +85,8 @@
     actions.prepend(top);
   }
   $('fk-close').addEventListener('click', () => setOpen(false));
+  // opening the test conversation closes Kaelia (flow-studio's own handler then opens the dock)
+  document.getElementById('test')?.addEventListener('click', () => { const dock = document.getElementById('test-dock'); if (dock?.hidden && drawer.dataset.open === 'true') setOpen(false); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.dataset.open === 'true') setOpen(false); });
   const newThread = () => { if (busy) return; state = null; save(); flash(T.fresh); render(); input.focus(); };
   $('fk-new').addEventListener('click', () => { threads?.close(); newThread(); });
