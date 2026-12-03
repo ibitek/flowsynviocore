@@ -115,3 +115,21 @@ html[data-theme] .kb-delete{border:0;background:transparent;color:#ef6b6b;paddin
 #help-log .assistant-message.from-user .message-author{display:none}
 #help-log .message-author{display:block;margin-bottom:2px;font-size:11.5px;font-weight:650;color:var(--muted);letter-spacing:.02em}
 #help-form textarea{border-radius:var(--r-m)}
+
+/* phase 6: phone, focus, light theme */
+html[data-theme] .flow-topbar .top-button{white-space:nowrap}
+:where(.flow-topbar a,.agent-card,.kebab,.kb-item,.publish-bar button,.top-button,details.advanced>summary):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#publish-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:560px){
+  #editor.shell.test-open{grid-template-columns:64px minmax(0,1fr)}
+  .test-dock{width:100vw}
+  .flow-topbar{padding:0 10px}
+  html[data-theme] .flow-topbar .top-button{padding:0 10px;font-size:12px}
+  .publish-bar{padding:10px 12px;gap:8px}
+  html[data-theme] .publish-bar .primary{padding:0 14px;font-size:14px}
+  .content{padding-bottom:72px}
+}
+:root[data-theme=light]{--glass:color-mix(in srgb,#fff 82%,transparent)}
+:root[data-theme=light] .agent-card:hover,:root[data-theme=light] .agent-card:focus-visible{box-shadow:0 12px 32px #1a2a4014}
+:root[data-theme=light] .test-dock{box-shadow:-20px 0 60px #1a2a4022}
+@media(prefers-reduced-motion:reduce){details.advanced>summary::after,.kb-item{transition:none}}
