@@ -16,18 +16,39 @@
   };
   fold();
 
+  // One model: you edit a draft (saved automatically), the live version only changes when you press Publish.
   const dot = $('#publish-dot'), text = $('#publish-text'), button = $('#bar-publish');
+  const LABELS = {name:'Name', instructions:'Instructions', mayDo:'What the bot may do', neverDo:'What the bot must never do', knowledge:'Knowledge', trees:'Rules', origins:'Allowed websites', mode:'Conversation mode', fallbackEmail:'Contact email', fallbackPhone:'Fallback phone', handoffWords:'Handoff keywords', teamOnline:'Team availability', offlineMessage:'Outside-hours message'};
+  const human = k => LABELS[k] || k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+  const changes = (live, draft) => {
+    const keys = new Set([...Object.keys(live || {}), ...Object.keys(draft || {})]), out = [];
+    keys.forEach(k => { if (JSON.stringify(live?.[k]) !== JSON.stringify(draft?.[k])) out.push(k); });
+    return out;
+  };
+  const card = document.createElement('div');
+  card.className = 'card'; card.id = 'publish-changes';
+  $('[data-panel="publish"] .intro')?.after(card);
   function render() {
     const st = window.__flowState?.(); const bot = st?.bot;
     if (!bot) return;
+    const diff = bot.published && bot.live ? changes(bot.live, bot.draft) : [];
+    const pending = diff.length > 0 || (st.dirty && bot.published);
     let state, label;
     if (!bot.published) { state = 'off'; label = 'Not published. Test it, then publish when ready.'; }
-    else if (bot.live && JSON.stringify(bot.live) === JSON.stringify(bot.draft) && !st.dirty) { state = 'ok'; label = 'Live · up to date'; }
-    else if (bot.live) { state = 'diff'; label = 'Draft differs from live'; }
-    else { state = 'ok'; label = 'Live'; }
+    else if (pending) { state = 'diff'; label = diff.length ? diff.length + (diff.length === 1 ? ' unpublished change' : ' unpublished changes') : 'Unpublished changes'; }
+    else { state = 'ok'; label = 'Live · up to date'; }
     dot.dataset.state = state; text.textContent = label;
     button.textContent = bot.published ? 'Publish changes' : 'Publish';
-    button.disabled = state === 'ok' && !!bot.live;
+    button.disabled = bot.published && !pending;
+    const rows = diff.map(k => '<li>' + human(k).replace(/</g, '&lt;') + '</li>').join('');
+    card.innerHTML = '<h3>' + (!bot.published ? 'Not live yet' : pending ? 'Changes not yet live' : 'Live and up to date') + '</h3>'
+      + '<p class="muted">' + (!bot.published ? 'Your assistant is saved as a draft. Publish to let visitors use it.' : pending ? 'Visitors still see the live version. Publish to switch them to your draft.' : 'Visitors see exactly what you see in the editor.') + '</p>'
+      + (rows ? '<ul class="change-list">' + rows + '</ul>' : '')
+      + '<div class="row"><button class="primary" id="changes-publish"' + (button.disabled ? ' disabled' : '') + '>' + button.textContent + '</button>'
+      + (pending && bot.live ? '<button id="changes-discard">Discard changes</button>' : '') + '</div>';
+    $('#changes-publish').onclick = () => button.click();
+    const d = $('#changes-discard');
+    if (d) d.onclick = async () => { if (!confirm('Go back to the live version? Your unpublished changes will be lost.')) return; d.disabled = true; try { await window.__flowApi.revert(); } catch (e) { alert(e.message || 'Could not discard changes.'); } render(); };
   }
   new MutationObserver(render).observe($('#save-state'), {childList: true, characterData: true, subtree: true});
   new MutationObserver(render).observe($('#live-state'), {childList: true, characterData: true, subtree: true});

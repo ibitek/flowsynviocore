@@ -133,3 +133,10 @@ html[data-theme] .flow-topbar .top-button{white-space:nowrap}
 :root[data-theme=light] .agent-card:hover,:root[data-theme=light] .agent-card:focus-visible{box-shadow:0 12px 32px #1a2a4014}
 :root[data-theme=light] .test-dock{box-shadow:-20px 0 60px #1a2a4022}
 @media(prefers-reduced-motion:reduce){details.advanced>summary::after,.kb-item{transition:none}}
+
+/* Publish model: autosave drafts, one Publish; the old duplicate controls stay in the DOM but out of sight */
+#save,#publish,#live-state{display:none!important}
+#publish-changes h3{margin:0 0 4px}
+#publish-changes .change-list{margin:12px 0 16px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+#publish-changes .change-list li{padding:4px 11px;border-radius:999px;background:var(--selected);color:var(--ink);font-size:13px}
+#publish-changes .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

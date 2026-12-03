@@ -158,6 +158,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  function outputs(){all('[data-output]').forEach(x=>x.textContent=Math.round(layout()[x.dataset.output])+' px');}
  // Opening a bot, switching bots and going back use the list already on screen; the list refreshes quietly afterwards.
  const remember=b=>{bot=b;const i=bots.findIndex(x=>x.id===b.id);if(i>=0)bots[i]=b;};
+ window.__flowApi={revert:async()=>{if(!bot)return;if(dirty)await save();const r=await action('revert');remember(r.bot);fill();$('#save-state').textContent='Draft saved';}};
  function show(id){const b=bots.find(x=>x.id===id);if(!b)return false;if(bot&&bot.id!==b.id&&typeof closeTest==='function')closeTest();bot=b;$('#agent-home').hidden=true;$('#editor').hidden=false;$('#bots').value=b.id;fill();return true;}
  function home(){bot=null;renderAgents();$('#agent-home').hidden=false;$('#editor').hidden=true;$('#help-dialog').hidden=true;widget?.destroy();}
  const refreshQuietly=()=>call({action:'list'}).then(r=>{if(r.role!=='admin')return;bots=r.bots;if(!bot){$('#bots').replaceChildren(...bots.map(b=>new Option(b.name,b.id)));renderAgents();}}).catch(()=>{});
