@@ -155,3 +155,9 @@ html[data-theme] .flow-topbar .top-button{white-space:nowrap}
 .rule-delete{margin-top:12px;color:#d6584f}
 .rule-empty{padding:18px 4px}
 @media(max-width:560px){.rule-button{grid-template-columns:1fr auto}.rule-button select{grid-column:1/2}}
+
+.email-setup{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 14px;padding:14px 16px;border:1px dashed var(--line);border-radius:var(--r-m)}
+.email-setup p{margin:0;color:var(--muted)}
+.email-setup a.button{display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none}
+.email-chips{display:flex;gap:6px;flex-wrap:wrap}.email-chips span{padding:4px 11px;border-radius:999px;background:var(--selected);font-size:13px}
+#email-bot-controls[hidden]{display:none}

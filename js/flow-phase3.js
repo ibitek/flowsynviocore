@@ -78,8 +78,8 @@
   const panel = $('[data-panel="connect"]');
   if (!panel) return;
   const card = document.createElement('div'); card.className = 'card email-bot-card'; card.id = 'email-bot-card';
-  card.innerHTML = '<div class="row"><div><h3>Email replies</h3><p class="muted">Let this assistant write a reply draft for mail that reaches one of your Workspace inboxes. Your team reviews every draft and sends it themselves.</p></div></div><label>Inbox<select id="email-bot-inbox"><option value="">Not connected</option></select></label><label>Mode<select id="email-bot-mode"><option value="off">Off</option><option value="draft">Draft for my team</option></select></label><div class="row"><button type="button" id="email-bot-save" class="primary">Save email settings</button><span id="email-bot-state" class="muted" role="status"></span></div><p class="muted">Needs a published assistant. Automatic bounces, mailing lists, no-reply senders and out-of-office mails are never answered, and each sender gets at most three drafts a day.</p>';
-  const foot = panel.querySelector('.connection-footnote'); if (foot) foot.before(card); else panel.append(card);
+  card.innerHTML = '<div class="row"><div><h3>Email</h3><p class="muted">Customers write to your support address and your team answers in Inbox. This assistant can prepare a reply draft for every message; your team reviews it and sends it.</p></div></div><div id="email-bot-setup" class="email-setup"></div><div id="email-bot-controls"><label>Answer mail sent to<select id="email-bot-inbox"><option value="">Not connected</option></select></label><label>Mode<select id="email-bot-mode"><option value="off">Off</option><option value="draft">Draft for my team</option></select></label><div class="row"><button type="button" id="email-bot-save" class="primary">Save email settings</button><span id="email-bot-state" class="muted" role="status"></span></div></div><p class="muted">Needs a published assistant. Automatic bounces, mailing lists, no-reply senders and out-of-office mails are never answered, and each sender gets at most three drafts a day.</p>';
+  const lead = panel.querySelector('.intro'); if (lead) lead.after(card); else panel.append(card);
   const inbox = card.querySelector('#email-bot-inbox'), mode = card.querySelector('#email-bot-mode'), state = card.querySelector('#email-bot-state');
   let loadedFor = null;
   const token = async () => (await window.synvioSupabase.auth.getSession()).data.session?.access_token;
@@ -96,6 +96,20 @@
     try {
       const data = await call({});
       if (loadedFor !== bot.id) return;
+      const setup = card.querySelector('#email-bot-setup'), controls = card.querySelector('#email-bot-controls');
+      const SETUP = 'https://app.synviocore.xyz/inbox-setup.html';
+      setup.replaceChildren();
+      if (!data.inboxes.length) {
+        const p = document.createElement('p'); p.textContent = 'No email address is connected yet.';
+        const a = document.createElement('a'); a.className = 'button primary'; a.href = SETUP; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Connect an email address';
+        setup.append(p, a); controls.hidden = true;
+      } else {
+        controls.hidden = false;
+        const list = document.createElement('div'); list.className = 'email-chips';
+        data.inboxes.forEach(i => { const c = document.createElement('span'); c.textContent = i.email_address || i.name; list.append(c); });
+        const a = document.createElement('a'); a.className = 'text-button'; a.href = SETUP; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Add or change address ↗';
+        setup.append(list, a);
+      }
       inbox.replaceChildren(new Option('Not connected', ''), ...data.inboxes.map(i => new Option(i.name + (i.email_address ? ' · ' + i.email_address : ''), i.id)));
       inbox.value = data.link?.inbox_id || ''; mode.value = data.link?.mode || 'off'; state.textContent = '';
     } catch (e) { loadedFor = null; state.textContent = e.message; }
