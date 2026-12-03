@@ -48,8 +48,8 @@
   title.oninput = () => { articles[active].title = title.value; commit(); list(); };
   body.oninput = () => { articles[active].body = body.value; commit(); list(); count.textContent = body.value.length.toLocaleString() + ' characters · ' + raw.value.length.toLocaleString() + ' of 100,000 in total'; };
   root.querySelector('.kb-new').onclick = () => { articles.push({level: 2, title: 'New article', body: ''}); active = articles.length - 1; commit(); query = ''; root.querySelector('.kb-search').value = ''; paint(); title.focus(); title.select(); };
-  root.querySelector('.kb-delete').onclick = () => {
-    const a = articles[active]; if (!a || !confirm('Delete "' + (a.title || 'Untitled') + '"? This changes your draft; earlier saved versions stay available.')) return;
+  root.querySelector('.kb-delete').onclick = async () => {
+    const a = articles[active]; if (!a || !await synvioConfirm('Delete "' + (a.title || 'Untitled') + '"? This changes your draft; earlier saved versions stay available.')) return;
     articles.splice(active, 1); if (active >= articles.length) active = Math.max(0, articles.length - 1); commit(); paint();
   };
   root.querySelector('.kb-search').oninput = e => { query = e.target.value.trim().toLowerCase(); list(); };

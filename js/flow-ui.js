@@ -113,3 +113,20 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+// Wallet chip: credits left, from the same light check Workspace pages make (/api/app-wallet -> app /api/wallet?gate=1).
+(() => {
+  const chip = document.querySelector('.flow-topbar .wallet-chip'); const sb = window.synvioSupabase;
+  if (!chip || !sb) return;
+  async function paint() {
+    const {data} = await sb.auth.getSession(); const session = data?.session; if (!session) return;
+    const r = await fetch('/api/app-wallet', {headers: {authorization: 'Bearer ' + session.access_token}, cache: 'no-store'}).catch(() => null);
+    const w = r && r.ok ? await r.json().catch(() => null) : null; if (!w || w.role !== 'admin') return;
+    const total = (Number(w.balanceMicroUsd || 0) + Number(w.bonusMicroUsd || 0)) / 1e6;
+    chip.querySelector('.wallet-amount').textContent = '$' + Math.max(0, total).toFixed(2);
+    chip.classList.toggle('is-low', total < 2);
+    chip.title = total < 2 ? 'Credits are running low. Top up to keep replies going.' : 'Wallet: credits for AI replies, email and chat.';
+  }
+  paint().catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) paint().catch(() => {}); });
+})();

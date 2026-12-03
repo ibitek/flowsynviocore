@@ -262,3 +262,18 @@ html[data-theme] .flow-topbar .top-kaelia:hover{background:var(--hover)}
 .fk-composer button:disabled{opacity:.5}
 .fk-hint{display:block;padding:4px 16px 12px;color:var(--muted);font-size:11.5px;text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html[data-theme] .flow-topbar .wallet-chip.is-low{border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+html[data-theme] .flow-topbar .wallet-chip.is-low svg{color:var(--warn);opacity:1}
+/* the ⋯ menu on assistant cards is always findable */
+html[data-theme] .agent-card .kebab{opacity:.75}
+html[data-theme] .agent-card .kebab:hover{opacity:1;background:var(--hover)}
+.fk-primary.is-danger{background:var(--danger);color:#1a0b0e}
+/* Kaelia on the Flow home page */
+.home-kaelia{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin:22px 0 18px;padding:10px 10px 10px 12px;border:1px solid var(--line-strong);border-radius:22px;background:var(--paper);box-shadow:var(--shadow)}
+.home-kaelia img{border-radius:50%}
+html[data-theme] .home-kaelia input{border:0!important;background:transparent!important;box-shadow:none!important;color:var(--ink);font:inherit;font-size:16px;padding:10px 0;outline:0;min-width:0}
+html[data-theme] .home-kaelia>button{height:42px;padding:0 18px;border:0;border-radius:999px;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:800;cursor:pointer}
+.home-kaelia-chips{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;padding:0 0 2px 46px}
+html[data-theme] .home-kaelia-chips button{height:32px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--soft);font:inherit;font-size:13px;cursor:pointer}
+html[data-theme] .home-kaelia-chips button:hover{background:var(--hover);color:var(--ink)}
+@media (max-width:640px){.home-kaelia{grid-template-columns:auto 1fr}.home-kaelia>button{grid-column:1/-1}.home-kaelia-chips{padding-left:0}}

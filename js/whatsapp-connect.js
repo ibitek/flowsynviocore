@@ -25,9 +25,9 @@
     if(connection.token_expires_at){const expiry=node('p',expired?'Meta authorization has expired. Incoming messages are saved, but Synvio cannot send replies. Renew authorization below.':'Authorization valid until '+new Date(connection.token_expires_at).toLocaleString()+'. Temporary Meta test tokens must be renewed when they expire.');expiry.className=expired?'wa-warning':'wa-caption';panel.append(expiry);}
     panel.append(node('p',connection.automation==='all'?'AI may answer new conversations automatically.':'Automatic replies are off. New messages go to Inbox; approve AI per conversation.'));
     actions.append(button(connection.automation==='all'?'Turn off automatic replies':'Enable automatic replies',async()=>{
-     const all=connection.automation!=='all';if(!confirm(all?'Allow AI to answer ALL new conversations on this number? Use this only for a dedicated support number.':'Turn off automatic replies for new conversations?'))return;
+     const all=connection.automation!=='all';if(!await synvioConfirm(all?'Allow AI to answer ALL new conversations on this number? Use this only for a dedicated support number.':'Turn off automatic replies for new conversations?'))return;
      await request(ctx,'automation',{connectionId:connection.id,automation:all?'all':'manual',confirmed:true});
-    }),button('Disconnect',async()=>{if(confirm('Disconnect this number from Synvio?'))await request(ctx,'disconnect',{connectionId:connection.id});}));
+    }),button('Disconnect',async()=>{if(await synvioConfirm('Disconnect this number from Synvio?'))await request(ctx,'disconnect',{connectionId:connection.id});}));
     panel.append(actions);
    }else{
     message.textContent='No WhatsApp number connected.';

@@ -11,12 +11,14 @@
   const button = (label, className, action) => { const b = el('button', className, label); b.type = 'button'; b.addEventListener('click', action); return b; };
   const T = pl ? {
     title: 'W czym pomóc?', text: 'Czytam Twoich asystentów i zmieniam ich na polecenie: ustawienia, instrukcje, wiedzę, wygląd. Każdą zmianę potwierdzasz, trafia do szkicu, publikujesz Ty.',
+    sHome: [['Stwórz asystenta', 'Stwórz nowego asystenta. Zapytaj mnie najpierw o kanał i nazwę.'], ['Jak podłączyć kanały?', 'Wyjaśnij krok po kroku, jak podłączyć email i Messengera do asystenta.'], ['Przejrzyj asystentów', 'Przejrzyj moich asystentów i powiedz, co poprawić.']],
     s: [['Przejrzyj tego asystenta', 'Przeczytaj otwartego asystenta i powiedz, co poprawić w instrukcjach i wiedzy.'], ['Ustaw godziny pracy', 'Ustaw godziny pracy tego asystenta: poniedziałek–piątek 9:00–17:00.'], ['Dopisz do wiedzy', 'Dopisz do wiedzy tego asystenta: '], ['Zmień kolor', 'Zmień kolor akcentu tego asystenta na #111112.']],
     placeholder: 'Powiedz Kaelii, co zmienić…', yes: 'Tak, zrób to', no: 'Nie', confirm: 'Potwierdź zmianę', working: 'Kaelia pracuje', you: 'Ty', fresh: 'Nowa rozmowa.',
     applied: 'Zapisano w szkicu. Sprawdź i opublikuj, gdy gotowe.', failed: 'Nie udało się zapisać w szkicu: ', before: 'Teraz', after: 'Po zmianie', hint: 'Enter wysyła · Kaelia proponuje, Ty decydujesz',
     sub: 'Agent AI · zmienia szkic po potwierdzeniu', off: 'Kaelia nie jest jeszcze połączona. Poproś administratora.'
   } : {
     title: 'How can I help?', text: 'I read your assistants and change them on command: settings, instructions, knowledge, look. You confirm each change, it goes to the draft, and you publish.',
+    sHome: [['Create an assistant', 'Create a new assistant. Ask me for the channel and name first.'], ['How do I connect channels?', 'Explain step by step how to connect email and Messenger to an assistant.'], ['Review my assistants', 'Look through my assistants and tell me what to improve.']],
     s: [['Review this assistant', 'Read the open assistant and tell me what to improve in its instructions and knowledge.'], ['Set working hours', 'Set this assistant\'s working hours to Monday–Friday 9:00–17:00.'], ['Add to knowledge', 'Add to this assistant\'s knowledge: '], ['Change the colour', 'Change this assistant\'s accent colour to #111112.']],
     placeholder: 'Tell Kaelia what to change…', yes: 'Yes, do it', no: 'No', confirm: 'Confirm change', working: 'Kaelia is working', you: 'You', fresh: 'New conversation.',
     applied: 'Saved to the draft. Review it and publish when ready.', failed: 'Could not save to the draft: ', before: 'Now', after: 'After', hint: 'Enter to send · Kaelia proposes, you decide',
@@ -28,6 +30,10 @@
   let LABELS = {};
   import('/lib/assistant-change.js?v=1').then(m => { LABELS = m.LABELS; }).catch(() => {});
   const label = f => LABELS[f] || String(f || '').replace(/([A-Z])/g, ' $1').toLowerCase();
+  const CHN = {web: pl ? 'czat na stronie' : 'website chat', email: 'email', instagram: 'Instagram', messenger: 'Messenger', whatsapp: 'WhatsApp'};
+  const botName = id => (window.__flowKaelia?.name?.(id)) || (pl ? 'asystenta' : 'the assistant');
+  const createText = a => pl ? `Utworzyć asystenta „${a.name}” (${CHN[a.channel] || a.channel})${a.copy_from ? ', z wiedzą z „' + botName(a.copy_from) + '”' : ''}` : `Create the ${CHN[a.channel] || a.channel} assistant “${a.name}”${a.copy_from ? ', copying from “' + botName(a.copy_from) + '”' : ''}`;
+  const deleteText = a => pl ? `Usunąć asystenta „${botName(a.id)}”? Widget przestanie działać, klucze API zostaną cofnięte, rozmowy zostają.` : `Delete “${botName(a.id)}”? Its widget stops and API keys are revoked; conversations are kept.`;
   const changeText = a => {
     const name = (window.__flowKaelia?.bot()?.id === a.id ? window.__flowKaelia.bot().name : '') || (pl ? 'asystenta' : 'the assistant');
     const verb = a.operation === 'append' ? (pl ? 'Dopisać do' : 'Add to') : (pl ? 'Zmienić' : 'Change');
@@ -77,7 +83,9 @@
   // ---- rendering
   function chip(event) {
     const a = event.arguments || {}, failed = event.status === 'failed' || event.status === 'refused', declined = event.status === 'declined';
-    let text = event.action === 'change_assistant' ? (failed || declined ? changeText(a) : (pl ? 'Zmieniła ' : 'Changed the ') + label(a.field))
+    let text = event.action === 'create_assistant' ? (failed || declined ? createText(a) : (pl ? 'Utworzyła „' : 'Created “') + a.name + (pl ? '”' : '”'))
+      : event.action === 'delete_assistant' ? (failed || declined ? (pl ? 'Usunięcie asystenta' : 'Deleting the assistant') : (pl ? 'Usunęła asystenta' : 'Deleted the assistant'))
+      : event.action === 'change_assistant' ? (failed || declined ? changeText(a) : (pl ? 'Zmieniła ' : 'Changed the ') + label(a.field))
       : event.action === 'change_knowledge' ? (pl ? 'Artykuł wiedzy: ' : 'Knowledge article: ') + (a.title || a.id || '') : CHIP[event.action] || event.action.replace(/_/g, ' ');
     if (declined) text = (pl ? 'Nie zrobiono: ' : 'Not done: ') + text; else if (failed) text = (pl ? 'Nie udało się: ' : 'Could not: ') + text;
     const n = el('div', 'fk-chip' + (failed ? ' is-bad' : declined ? ' is-muted' : '')); n.append(el('span', 'fk-chip-icon', failed ? '!' : declined ? '–' : '✓'), el('span', '', text)); return n;
@@ -97,8 +105,8 @@
   }
   function confirmCard(pending, a) {
     const card = el('section', 'fk-confirm fk-transient'); card.setAttribute('role', 'group'); card.setAttribute('aria-label', T.confirm);
-    card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
-    const row = el('div', 'fk-row'); row.append(button(T.yes, 'fk-primary', () => decide(pending.id, true)), button(T.no, 'fk-ghost', () => decide(pending.id, false)));
+    card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'create_assistant' ? createText(a) + '?' : pending.action === 'delete_assistant' ? deleteText(a) : pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
+    const row = el('div', 'fk-row'); row.append(button(pending.action === 'delete_assistant' ? (pl ? 'Tak, usuń' : 'Yes, delete') : T.yes, 'fk-primary' + (pending.action === 'delete_assistant' ? ' is-danger' : ''), () => decide(pending.id, true)), button(T.no, 'fk-ghost', () => decide(pending.id, false)));
     card.append(row);
     if (pending.action === 'change_assistant') preview(card, a);
     return card;
@@ -110,7 +118,7 @@
     empty.hidden = hasUser;
     if (!hasUser) {
       empty.querySelector('.fk-empty-title').textContent = T.title; empty.querySelector('.fk-empty-text').textContent = T.text;
-      empty.querySelector('.fk-suggestions').replaceChildren(...T.s.map(([l, t]) => { const b = el('button'); b.type = 'button'; b.dataset.command = t; b.append(el('b', '', l)); return b; }));
+      empty.querySelector('.fk-suggestions').replaceChildren(...(window.__flowKaelia?.bot() ? T.s : T.sHome).map(([l, t]) => { const b = el('button'); b.type = 'button'; b.dataset.command = t; b.append(el('b', '', l)); return b; }));
     }
     let last = '';
     events.forEach((e, i) => {
@@ -141,11 +149,13 @@
     if (!state) return;
     state.applied = state.applied || [];
     for (const [i, e] of (state.events || []).entries()) {
-      if (e.type !== 'action' || e.status !== 'done' || state.applied.includes(i) || !['change_assistant', 'change_knowledge'].includes(e.action)) continue;
+      if (e.type !== 'action' || e.status !== 'done' || state.applied.includes(i) || !['change_assistant', 'change_knowledge', 'create_assistant', 'delete_assistant'].includes(e.action)) continue;
       state.applied.push(i); save();
       const a = e.arguments || {};
       try {
         if (e.action === 'change_assistant') { await window.__flowKaelia.apply(a); flash(T.applied); }
+        else if (e.action === 'create_assistant') { await window.__flowKaelia.create(a); flash(pl ? 'Utworzono. Asystent jest otwarty jako szkic.' : 'Created. The assistant is open as a draft.'); }
+        else if (e.action === 'delete_assistant') { await window.__flowKaelia.remove(a.id); flash(pl ? 'Asystent usunięty.' : 'Assistant deleted.'); }
         else {
           let r;
           if (a.action === 'create') r = await sb.from('knowledge_documents').insert({organization_id: org, title: a.title, content_text: a.content, status: 'ready', source_type: 'text'});
@@ -195,4 +205,13 @@
   input.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return; e.preventDefault(); if (!e.repeat) $('fk-form').requestSubmit(); });
   log.addEventListener('click', e => { const t = e.target.closest('[data-command]'); if (!t) return; const text = t.dataset.command; if (/: $/.test(text)) { input.value = text; grow(); input.focus(); } else command(text); });
   window.addEventListener('flow:ready', e => { org = e.detail?.org || org; });
+  // the prompt on the Flow home page: say what to build, Kaelia does it in the side panel
+  window.FlowKaelia = {open: () => setOpen(true), send: text => { setOpen(true); command(text); }};
+  const homeForm = document.getElementById('home-kaelia');
+  if (homeForm) {
+    const field = homeForm.querySelector('input');
+    field.placeholder = pl ? 'Powiedz Kaelii, co zbudować: np. „stwórz asystenta email z wiedzą z czatu na stronie”' : 'Tell Kaelia what to build, e.g. “create an email assistant with the website chat’s knowledge”';
+    homeForm.addEventListener('submit', e => { e.preventDefault(); const t = field.value.trim(); if (!t) { setOpen(true); return; } field.value = ''; window.FlowKaelia.send(t); });
+    homeForm.querySelectorAll('[data-kaelia]').forEach(b => { b.textContent = pl ? b.dataset.pl : b.dataset.en; b.addEventListener('click', () => window.FlowKaelia.send(pl ? b.dataset.plText : b.dataset.enText)); });
+  }
 })();

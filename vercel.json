@@ -4,6 +4,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/app-wallet",
+      "destination": "https://app.synviocore.xyz/api/wallet?gate=1"
+    },
+    {
       "source": "/api/kaelia",
       "destination": "https://app.synviocore.xyz/api/copilot"
     },

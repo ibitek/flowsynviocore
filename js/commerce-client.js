@@ -45,7 +45,7 @@
     if (!connection) { host.textContent = 'No Shopify store connected.'; return; }
     const row = document.createElement('div'); row.className = 'commerce-flow-connection';
     const label = document.createElement('strong'); label.textContent = `${connection.shop_domain} · ${connection.status}`;
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'danger'; button.textContent = 'Disconnect'; button.onclick = async () => { if (!confirm(`Disconnect ${connection.shop_domain}?`)) return; button.disabled = true; try { await api('disconnect', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ connectionId: connection.id }) }); setStatus('Shopify store disconnected.', 'ok'); await refresh(); } catch (error) { setStatus(error.message, 'error'); button.disabled = false; } };
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'danger'; button.textContent = 'Disconnect'; button.onclick = async () => { if (!await synvioConfirm(`Disconnect ${connection.shop_domain}?`)) return; button.disabled = true; try { await api('disconnect', { method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({ connectionId: connection.id }) }); setStatus('Shopify store disconnected.', 'ok'); await refresh(); } catch (error) { setStatus(error.message, 'error'); button.disabled = false; } };
     row.append(label, button); host.append(row);
   }
   async function refresh() {

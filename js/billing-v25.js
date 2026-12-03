@@ -20,7 +20,7 @@
  set('#status',data.wallet.metering_hold?'Billing is paused for owner review.':!data.wallet.unlocked_at?'Test mode: ask the owner for a minimum $2 deposit or plan activation.':'Test payments · amounts shown in USD.');
  }catch(e){set('#status',e.message);}}
  $('#byok-form').onsubmit=async e=>{e.preventDefault();const key=$('#byok-key').value;await action({action:'save_byok',provider:$('#provider').value,model:$('#model').value.trim(),key});};
- $('#use-synvio').onclick=()=>action({action:'use_synvio'});$('#remove-key').onclick=()=>{if(confirm('Remove this saved key? Future AI requests will use paid SYNVIO/CORE AI.'))action({action:'remove_byok'});};$('#save-overage').onclick=()=>action({action:'set_overage',id:data.subscription.id,enabled:$('#overage').checked});
+ $('#use-synvio').onclick=()=>action({action:'use_synvio'});$('#remove-key').onclick=async()=>{if(await synvioConfirm('Remove this saved key? Future AI requests will use paid SYNVIO/CORE AI.'))action({action:'remove_byok'});};$('#save-overage').onclick=()=>action({action:'set_overage',id:data.subscription.id,enabled:$('#overage').checked});
  $('#provider').onchange=()=>{$('#model').value=$('#provider').value==='openai'?'gpt-4.1-mini':'';$('#model').placeholder=$('#provider').value==='openai'?'gpt-4.1-mini':'Enter a model ID from your provider';};
  $('#refresh').onclick=()=>{page=0;load();};$('#previous').onclick=()=>{page=Math.max(0,page-1);load();};$('#next').onclick=()=>{page++;load();};
  try{const session=await window.synvioSupabase.auth.getSession();token=session.data?.session?.access_token;if(!token){location.href='/login.html';return;}await load();}catch{set('#status','Sign in again to view billing.');}

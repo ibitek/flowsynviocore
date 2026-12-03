@@ -104,7 +104,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  async function disconnectInstagram(){
   const requestedBot=bot?.id,connections=[...instagramConnections],button=$('#disconnect-instagram');
   if(!requestedBot||!connections.length||button.disabled)return;
-  if(!confirm('Disconnect Instagram from this assistant? New Instagram messages will stop routing to it. Existing conversations are kept.'))return;
+  if(!await synvioConfirm('Disconnect Instagram from this assistant? New Instagram messages will stop routing to it. Existing conversations are kept.'))return;
   button.disabled=true;notice('');
   try{for(const connection of connections)await instagramRequest('disconnect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({connectionId:connection.id,botId:requestedBot})});
    if(bot?.id===requestedBot){await loadInstagramStatus();notice('Instagram disconnected. Existing conversations have been kept.');}
@@ -160,13 +160,22 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  const remember=b=>{bot=b;const i=bots.findIndex(x=>x.id===b.id);if(i>=0)bots[i]=b;};
  window.__flowApi={revert:async()=>{if(!bot)return;if(dirty)await save();const r=await action('revert');remember(r.bot);fill();$('#save-state').textContent='Draft saved';}};
  // Kaelia (js/flow-kaelia-agent.js): who is open, and a confirmed change_assistant applied to the draft, never published.
- window.__flowKaelia={org:()=>orgId,bot:()=>bot&&{id:bot.id,name:bot.name,channel:c.channel||'web'},draft:id=>bot&&bot.id===id?structuredClone(c):structuredClone(bots.find(b=>b.id===id)?.draft||null),
+ window.__flowKaelia={org:()=>orgId,name:id=>bots.find(b=>b.id===id)?.name,bot:()=>bot&&{id:bot.id,name:bot.name,channel:c.channel||'web'},draft:id=>bot&&bot.id===id?structuredClone(c):structuredClone(bots.find(b=>b.id===id)?.draft||null),
   async apply(change){const {applyAssistantChange}=await import('/lib/assistant-change.js?v=1');if(!bots.some(b=>b.id===change.id))throw Error('This assistant is not in the list. Refresh Flow.');
    if(!bot||bot.id!==change.id){if(dirty)await autosave();show(change.id);}
    const {next,field}=applyAssistantChange(c,change);c[field]=structuredClone(next[field]);
    const input=document.querySelector('[data-config="'+field+'"]');if(input){if(input.type==='checkbox')input.checked=!!c[field];else input.value=c[field]??'';}
    if(field==='mode')$('#handoff-toggle').checked=c.mode!=='ai';
-   knowledgeCount();renderNodes();widget?.update(c);dirtyState();clearTimeout(autoTimer);await autosave();return field;}};
+   knowledgeCount();renderNodes();widget?.update(c);dirtyState();clearTimeout(autoTimer);await autosave();return field;},
+  // create_assistant: a new assistant, optionally with the instructions, knowledge and quick answers of another one
+  async create(a){if(dirty)await autosave();const r=await call({action:'create',name:String(a.name||'My assistant').slice(0,80),channel:a.channel});await load(r.bot.id);
+   const source=a.copy_from&&bots.find(b=>b.id===a.copy_from);
+   if(source){const from=source.draft||{};for(const k of ['instructions','knowledge','allowed','forbidden','greeting','rules','handoffWords','fallbackEmail','fallbackPhone','timezone','workDays','openTime','closeTime','hoursEnabled','offlineMessage'])if(from[k]!==undefined)c[k]=structuredClone(from[k]);
+    all('[data-config]').forEach(x=>{const k=x.dataset.config;if(!(k in c))return;if(x.type==='checkbox')x.checked=!!c[k];else x.value=c[k]??'';});knowledgeCount();renderNodes();dirtyState();clearTimeout(autoTimer);await autosave();}
+   return r.bot.id;},
+  // delete_assistant: archive it (widget stops, keys revoked, conversations kept)
+  async remove(id){const item=bots.find(b=>b.id===id);if(!item)throw Error('This assistant is not in the list. Refresh Flow.');if(bot&&bot.id===id){if(dirty)await autosave();home();}
+   const fresh=bots.find(b=>b.id===id);await call({action:'delete',botId:id,revision:fresh.revision});await load();}};
  function show(id){const b=bots.find(x=>x.id===id);if(!b)return false;if(bot&&bot.id!==b.id&&typeof closeTest==='function')closeTest();bot=b;$('#agent-home').hidden=true;$('#editor').hidden=false;$('#bots').value=b.id;fill();return true;}
  function home(){bot=null;renderAgents();$('#agent-home').hidden=false;$('#editor').hidden=true;$('#help-dialog').hidden=true;widget?.destroy();}
  const refreshQuietly=()=>call({action:'list'}).then(r=>{if(r.role!=='admin')return;bots=r.bots;if(!bot){$('#bots').replaceChildren(...bots.map(b=>new Option(b.name,b.id)));renderAgents();}}).catch(()=>{});
@@ -208,7 +217,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  });
  $('#download-knowledge').onclick=()=>download('knowledge.md',c.knowledge||'','text/markdown');
  $('#download-trees').onclick=()=>download('decision-trees.json',JSON.stringify({version:1,rules:c.rules||[]},null,2),'application/json');
- $('#import-trees').onchange=e=>guarded(async()=>{const file=e.target.files[0];try{if(!file)return;if(file.size>200000)throw Error('Choose a JSON file up to 200 KB.');const data=JSON.parse(await file.text()),rules=data.rules;if(data.version!==1||!Array.isArray(rules)||rules.length>40)throw Error('Use an exported version 1 file with up to 40 nodes.');const ids=new Set();for(const n of rules){if(!n||typeof n.id!=='string'||!n.id||n.id.length>40||ids.has(n.id)||typeof n.reply!=='string'||n.reply.length>1800||typeof n.trigger!=='string'||n.trigger.length>200||!['any','on','off'].includes(n.availability)||!Array.isArray(n.choices)||n.choices.length>6)throw Error('Invalid decision node. Nothing was imported.');ids.add(n.id);}for(const n of rules)for(const o of n.choices)if(!o||typeof o.label!=='string'||!o.label||o.label.length>80||!ids.has(o.next))throw Error('Invalid branch destination. Nothing was imported.');if(c.rules?.length&&!confirm('Replace draft decision trees with this file? Download a backup first. The live version stays unchanged until Publish.'))return;c.rules=rules;dirtyState();renderNodes();notice('Decision trees imported into the draft. Review before publishing.');}finally{e.target.value='';}});
+ $('#import-trees').onchange=e=>guarded(async()=>{const file=e.target.files[0];try{if(!file)return;if(file.size>200000)throw Error('Choose a JSON file up to 200 KB.');const data=JSON.parse(await file.text()),rules=data.rules;if(data.version!==1||!Array.isArray(rules)||rules.length>40)throw Error('Use an exported version 1 file with up to 40 nodes.');const ids=new Set();for(const n of rules){if(!n||typeof n.id!=='string'||!n.id||n.id.length>40||ids.has(n.id)||typeof n.reply!=='string'||n.reply.length>1800||typeof n.trigger!=='string'||n.trigger.length>200||!['any','on','off'].includes(n.availability)||!Array.isArray(n.choices)||n.choices.length>6)throw Error('Invalid decision node. Nothing was imported.');ids.add(n.id);}for(const n of rules)for(const o of n.choices)if(!o||typeof o.label!=='string'||!o.label||o.label.length>80||!ids.has(o.next))throw Error('Invalid branch destination. Nothing was imported.');if(c.rules?.length&&!await synvioConfirm('Replace draft decision trees with this file? Download a backup first. The live version stays unchanged until Publish.'))return;c.rules=rules;dirtyState();renderNodes();notice('Decision trees imported into the draft. Review before publishing.');}finally{e.target.value='';}});
 
  async function leave(){if(dirty)await save();closeTest();home();refreshQuietly();}
  $('#back-agents').onclick=()=>guarded(leave);
@@ -246,7 +255,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
    const av=el('label',null,'Available');const select=document.createElement('select');for(const [v,t] of [['any','Always'],['on','Only when the team can take over'],['off','Only when the team cannot take over']])select.append(new Option(t,v));select.value=node.availability||'any';select.onchange=()=>{node.availability=select.value;dirtyState();};av.append(select);more.append(av);
    const rootLabel=el('label','check');const check=document.createElement('input');check.type='checkbox';check.checked=node.root!==false;check.onchange=()=>{node.root=check.checked;dirtyState();renderNodes();};rootLabel.append(check,el('span',null,'Can start a conversation (otherwise only reachable through a button)'));more.append(rootLabel);
    card.append(more);
-   const del=el('button','rule-delete','Delete this answer');del.type='button';del.onclick=()=>{if(!confirm('Delete this quick answer and the buttons that lead to it?'))return;c.rules=c.rules.filter(n=>n!==node);for(const n of c.rules)n.choices=n.choices.filter(o=>o.next!==node.id);dirtyState();renderNodes();};card.append(del);
+   const del=el('button','rule-delete','Delete this answer');del.type='button';del.onclick=async()=>{if(!await synvioConfirm('Delete this quick answer and the buttons that lead to it?'))return;c.rules=c.rules.filter(n=>n!==node);for(const n of c.rules)n.choices=n.choices.filter(o=>o.next!==node.id);dirtyState();renderNodes();};card.append(del);
    host.append(card);
   });
  }

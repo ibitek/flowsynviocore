@@ -48,7 +48,7 @@
       + (pending && bot.live ? '<button id="changes-discard">Discard changes</button>' : '') + '</div>';
     $('#changes-publish').onclick = () => button.click();
     const d = $('#changes-discard');
-    if (d) d.onclick = async () => { if (!confirm('Go back to the live version? Your unpublished changes will be lost.')) return; d.disabled = true; try { await window.__flowApi.revert(); } catch (e) { alert(e.message || 'Could not discard changes.'); } render(); };
+    if (d) d.onclick = async () => { if (!await synvioConfirm('Go back to the live version? Your unpublished changes will be lost.')) return; d.disabled = true; try { await window.__flowApi.revert(); } catch (e) { synvioAlert(e.message || 'Could not discard changes.'); } render(); };
   }
   new MutationObserver(render).observe($('#save-state'), {childList: true, characterData: true, subtree: true});
   new MutationObserver(render).observe($('#live-state'), {childList: true, characterData: true, subtree: true});
