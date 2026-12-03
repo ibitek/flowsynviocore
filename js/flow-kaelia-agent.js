@@ -96,13 +96,13 @@
   // ---- rendering
   function chip(event) {
     if (event.action === 'generate_image' && event.status === 'done' && event.shown?.image && window.KaeliaImages) return window.KaeliaImages.card(event, {pl, useAsLogo});
-    const a = event.arguments || {}, failed = event.status === 'failed' || event.status === 'refused', declined = event.status === 'declined';
+    const a = event.arguments || {}, failed = event.status === 'failed' || event.status === 'refused' || !!event.clientError, declined = event.status === 'declined';
     let text = event.action === 'create_assistant' ? (failed || declined ? createText(a) : (pl ? 'Utworzyła „' : 'Created “') + a.name + (pl ? '”' : '”'))
       : event.action === 'delete_assistant' ? (failed || declined ? (pl ? 'Usunięcie asystenta' : 'Deleting the assistant') : (pl ? 'Usunęła asystenta' : 'Deleted the assistant'))
       : event.action === 'change_assistant' ? (failed || declined ? changeText(a) : (pl ? 'Zmieniła ' : 'Changed the ') + label(a.field))
       : event.action === 'change_knowledge' ? (pl ? 'Artykuł wiedzy: ' : 'Knowledge article: ') + (a.title || a.id || '') : CHIP[event.action] || event.action.replace(/_/g, ' ');
     if (declined) text = (pl ? 'Nie zrobiono: ' : 'Not done: ') + text; else if (failed) text = (pl ? 'Nie udało się: ' : 'Could not: ') + text;
-    const n = el('div', 'fk-chip' + (failed ? ' is-bad' : declined ? ' is-muted' : '')); n.append(el('span', 'fk-chip-icon', failed ? '!' : declined ? '–' : '✓'), el('span', '', text)); return n;
+    const n = el('div', 'fk-chip' + (failed ? ' is-bad' : declined ? ' is-muted' : '')); n.append(el('span', 'fk-chip-icon', failed ? '!' : declined ? '–' : '✓'), el('span', '', text + (event.clientError ? ' — ' + event.clientError : ''))); return n;
   }
   async function preview(card, a) {
     if (a.field === undefined) return;
@@ -203,7 +203,7 @@
           if (!r || r.error) throw Error(r?.error?.message || 'error');
           flash(pl ? 'Zapisano w wiedzy firmy.' : 'Saved to company knowledge.');
         }
-      } catch (error) { flash(T.failed + error.message); }
+      } catch (error) { e.clientError = String(error.message || error).slice(0, 300); save(); render(); flash(T.failed + e.clientError); }
     }
   }
 
