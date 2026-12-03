@@ -91,7 +91,8 @@
   };
   async function load() {
     const bot = window.__flowState?.().bot;
-    if (!bot || loadedFor === bot.id) return;
+    card.hidden = (bot?.draft?.channel || 'web') !== 'email';
+    if (!bot || card.hidden || loadedFor === bot.id) return;
     loadedFor = bot.id; state.textContent = 'Loading…';
     try {
       const data = await call({});
