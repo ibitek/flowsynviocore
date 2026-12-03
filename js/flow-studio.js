@@ -161,7 +161,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  window.__flowApi={revert:async()=>{if(!bot)return;if(dirty)await save();const r=await action('revert');remember(r.bot);fill();$('#save-state').textContent='Draft saved';}};
  // Kaelia (js/flow-kaelia-agent.js): who is open, and a confirmed change_assistant applied to the draft, never published.
  window.__flowKaelia={org:()=>orgId,name:id=>bots.find(b=>b.id===id)?.name,bot:()=>bot&&{id:bot.id,name:bot.name,channel:c.channel||'web'},draft:id=>bot&&bot.id===id?structuredClone(c):structuredClone(bots.find(b=>b.id===id)?.draft||null),
-  async apply(change){const {applyAssistantChange}=await import('/lib/assistant-change.js?v=2');if(!bots.some(b=>b.id===change.id))throw Error('This assistant is not in the list. Refresh Flow.');
+  async apply(change){const {applyAssistantChange}=await import('/lib/assistant-change.js?v=3');if(!bots.some(b=>b.id===change.id))throw Error('This assistant is not in the list. Refresh Flow.');
    if(!bot||bot.id!==change.id){if(dirty)await autosave();show(change.id);}
    const {next,field}=applyAssistantChange(c,change);c[field]=structuredClone(next[field]);
    const input=document.querySelector('[data-config="'+field+'"]');if(input){if(input.type==='checkbox')input.checked=!!c[field];else input.value=c[field]??'';}

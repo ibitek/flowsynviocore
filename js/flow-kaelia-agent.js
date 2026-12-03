@@ -28,7 +28,7 @@
     ? {list_assistants: 'Przejrzała asystentów', read_assistant: 'Przeczytała asystenta', workspace_guide: 'Sprawdziła uprawnienia', list_knowledge: 'Przejrzała artykuły', read_knowledge: 'Przeczytała artykuł', search_knowledge: 'Przeszukała wiedzę'}
     : {list_assistants: 'Listed the assistants', read_assistant: 'Read the assistant', workspace_guide: 'Checked permissions', list_knowledge: 'Listed articles', read_knowledge: 'Read an article', search_knowledge: 'Searched knowledge'};
   let LABELS = {};
-  import('/lib/assistant-change.js?v=2').then(m => { LABELS = m.LABELS; }).catch(() => {});
+  import('/lib/assistant-change.js?v=3').then(m => { LABELS = m.LABELS; }).catch(() => {});
   const label = f => LABELS[f] || String(f || '').replace(/([A-Z])/g, ' $1').toLowerCase();
   const CHN = {web: pl ? 'czat na stronie' : 'website chat', email: 'email', instagram: 'Instagram', messenger: 'Messenger', whatsapp: 'WhatsApp'};
   const botName = id => (window.__flowKaelia?.name?.(id)) || (pl ? 'asystenta' : 'the assistant');
@@ -55,6 +55,14 @@
   const log = $('fk-log'), empty = $('fk-empty'), input = $('fk-input'), send = $('fk-send'), status = $('fk-status');
   input.placeholder = T.placeholder; drawer.querySelector('.fk-hint').textContent = T.hint; $('fk-sub').textContent = T.sub;
   const flash = t => { status.textContent = t; };
+  const pics = window.KaeliaImages?.attach({form: $('fk-form'), composer: drawer.querySelector('.fk-composer'), input, flash, pl});
+  // an image Kaelia made becomes the open assistant's logo: kept as a data URL, so it outlives the 30-day link
+  async function useAsLogo(url) {
+    const bot = window.__flowKaelia?.bot();
+    if (!bot) { flash(pl ? 'Otwórz asystenta, któremu ustawić logo.' : 'Open the assistant to set the logo on.'); throw Error('no bot'); }
+    try { const value = await window.KaeliaImages.inline(url); await window.__flowKaelia.apply({id: bot.id, field: 'logo', operation: 'set', value}); flash(T.applied); }
+    catch (error) { flash(T.failed + error.message); throw error; }
+  }
   const save = () => { try { state ? sessionStorage.setItem(STORE, JSON.stringify(state)) : sessionStorage.removeItem(STORE); } catch {} };
   try { state = JSON.parse(sessionStorage.getItem(STORE)) || null; } catch {}
 
@@ -83,6 +91,7 @@
 
   // ---- rendering
   function chip(event) {
+    if (event.action === 'generate_image' && event.status === 'done' && event.shown?.image && window.KaeliaImages) return window.KaeliaImages.card(event, {pl, useAsLogo});
     const a = event.arguments || {}, failed = event.status === 'failed' || event.status === 'refused', declined = event.status === 'declined';
     let text = event.action === 'create_assistant' ? (failed || declined ? createText(a) : (pl ? 'Utworzyła „' : 'Created “') + a.name + (pl ? '”' : '”'))
       : event.action === 'delete_assistant' ? (failed || declined ? (pl ? 'Usunięcie asystenta' : 'Deleting the assistant') : (pl ? 'Usunęła asystenta' : 'Deleted the assistant'))
@@ -94,7 +103,7 @@
   async function preview(card, a) {
     if (a.field === undefined) return;
     try {
-      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=2');
+      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=3');
       const draft = window.__flowKaelia?.draft(a.id); if (!draft) return;
       const {before, after} = applyAssistantChange(draft, a);
       const show = v => typeof v === 'string' ? (v.length > 1200 ? (a.operation === 'append' ? '…' + v.slice(-1200) : v.slice(0, 1200) + '…') : v || '—') : JSON.stringify(v);
@@ -106,7 +115,8 @@
   }
   function confirmCard(pending, a) {
     const card = el('section', 'fk-confirm fk-transient'); card.setAttribute('role', 'group'); card.setAttribute('aria-label', T.confirm);
-    card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'create_assistant' ? createText(a) + '?' : pending.action === 'delete_assistant' ? deleteText(a) : pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
+    if (pending.action === 'generate_image' && window.KaeliaImages) card.append(el('span', 'fk-kicker', T.confirm), window.KaeliaImages.confirm(a, pl));
+    else card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'create_assistant' ? createText(a) + '?' : pending.action === 'delete_assistant' ? deleteText(a) : pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
     const row = el('div', 'fk-row'); row.append(button(pending.action === 'delete_assistant' ? (pl ? 'Tak, usuń' : 'Yes, delete') : T.yes, 'fk-primary' + (pending.action === 'delete_assistant' ? ' is-danger' : ''), () => decide(pending.id, true)), button(T.no, 'fk-ghost', () => decide(pending.id, false)));
     card.append(row);
     if (pending.action === 'change_assistant') preview(card, a);
@@ -129,6 +139,7 @@
         const mine = e.role === 'user'; node = el('div', 'fk-turn ' + (mine ? 'is-user' : 'is-kaelia'));
         if ((mine ? 'u' : 'k') !== last) node.append(el('span', 'fk-who', mine ? T.you : 'Kaelia'));
         node.append(rich(el('div', 'fk-msg'), e.text)); last = mine ? 'u' : 'k';
+        if (mine && e.images && window.KaeliaImages) node.querySelector('.fk-msg').append(window.KaeliaImages.sent(e.images, pl));
       } else if (e.type === 'action') { node = chip(e); last = 'k'; }
       if (node) { node.classList.add('fk-item'); log.append(node); }
     });
@@ -165,7 +176,7 @@
   const setBusy = v => {
     busy = v; clearInterval(busyTimer); busySince = v ? Date.now() : 0;
     if (v) busyTimer = setInterval(() => { const n = log.querySelector('.fk-elapsed'); if (n) { const s = Math.floor((Date.now() - busySince) / 1000); n.textContent = s >= 2 ? s + ' s' : ''; } }, 1000);
-    drawer.classList.toggle('is-busy', v); send.disabled = input.disabled = v; render();
+    drawer.classList.toggle('is-busy', v); send.disabled = input.disabled = v; pics?.disable(v); render();
   };
 
   // ---- confirmed changes, applied once by this browser with the admin's session
@@ -204,18 +215,20 @@
   }
   const rid = () => 'fk-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
   async function command(text) {
+    const images = pics?.take() || [];
+    if (!text.trim() && images.length) text = pl ? 'Spójrz na ten obraz.' : 'Look at this image.';
     if (busy || !text.trim()) return;
     flash(''); state = state || {events: [], pending: null, applied: []};
-    state.events = [...(state.events || []), {type: 'message', role: 'user', text}];
-    input.value = ''; grow(); setBusy(true);
+    state.events = [...(state.events || []), {type: 'message', role: 'user', text, images: images.length || undefined}];
+    input.value = ''; grow(); pics?.clear(); setBusy(true);
     try {
       if (!state.conversationId) { const started = await call({op: 'kaelia_start'}); state.conversationId = started.conversationId; state.events = [...(started.events || []), ...state.events]; }
-      const value = await call({op: 'kaelia_send', conversationId: state.conversationId, text, requestId: rid()});
+      const value = await call({op: 'kaelia_send', conversationId: state.conversationId, text, images: images.length ? images : undefined, requestId: rid()});
       state.events = value.events || state.events; state.pending = value.pending || null; save();
     } catch (error) {
       const l = state.events.at(-1); if (l && l.role === 'user' && l.text === text) state.events.pop();
       if (error.status === 404) state.conversationId = null;
-      flash(error.code === 'KAELIA_NOT_CONFIGURED' ? T.off : error.message); input.value = text; grow();
+      flash(error.code === 'KAELIA_NOT_CONFIGURED' ? T.off : error.message); input.value = text; grow(); pics?.restore(images);
     } finally { setBusy(false); await applyChanges(); render(); }
   }
   async function decide(id, accept) {
