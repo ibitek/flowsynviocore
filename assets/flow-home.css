@@ -49,3 +49,19 @@ html[data-theme] .agent-menu .danger{color:#ef6b6b}
 @media(prefers-reduced-motion:reduce){.agent-card,.flow-topbar .top-nav a{transition:none}.agent-card:hover{transform:none}}
 .agent-grid .agent-card{align-items:stretch;justify-content:flex-start;text-align:left;grid-template-columns:none}
 .agent-grid .agent-card>*{min-width:0}
+
+/* phase 2: test panel docked beside the editor */
+#editor.shell.test-open{grid-template-columns:236px minmax(0,1fr) 420px}
+.test-dock{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--paper)}
+.test-dock[hidden]{display:none}
+.test-dock>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.test-dock>header>div:first-child{display:grid;gap:2px}
+.test-dock>header strong{font-size:16px;font-weight:650}
+.test-dock>header span{font-size:12.5px;color:var(--muted)}
+.dock-actions{display:flex;gap:6px}
+html[data-theme] .dock-actions button{height:32px;padding:0 12px;border-radius:999px;font-size:13px}
+html[data-theme] #test-close{width:32px;padding:0;font-size:18px;line-height:1}
+.test-dock #test-stage{flex:1;height:auto;min-height:0;margin:0;border-radius:0;background:var(--back);overflow:hidden;width:100%}
+.test-dock[data-channel=messenger] #test-stage,.test-dock[data-channel=instagram] #test-stage{width:100%;height:auto}
+.dock-note{margin:0;padding:12px 18px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+@media(max-width:1180px){#editor.shell.test-open{grid-template-columns:236px minmax(0,1fr)}.test-dock{position:fixed;right:0;top:var(--bar-h);bottom:0;width:min(420px,100vw);z-index:25;box-shadow:-20px 0 60px #0006}}
