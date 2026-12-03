@@ -22,7 +22,7 @@
   window.SynvioFlowUI={message(log,role,text){
     text=String(text||'No answer was returned. Please try again.');
     const item=el('article','assistant-message '+(role==='user'?'from-user':'from-assistant'));
-    item.append(el('span','message-author',role==='user'?'You':'Flow Assistant'));
+    item.append(el('span','message-author',role==='user'?'You':'Kaelia'));
     const parts=text.split(/```([^\n`]*)\n([\s\S]*?)```/g);
     for(let i=0;i<parts.length;i+=3){
       prose(item,parts[i]);

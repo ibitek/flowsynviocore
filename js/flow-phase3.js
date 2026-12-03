@@ -43,3 +43,10 @@
   };
   render();
 })();
+
+// Kaelia and the live test both want the right-hand column: opening one closes the other.
+(() => {
+  const $ = s => document.querySelector(s);
+  $('#help')?.addEventListener('click', () => { if (!$('#test-dock').hidden) $('#test-close').click(); }, true);
+  $('#test')?.addEventListener('click', () => { if (!$('#help-dialog').hidden) $('#close-help').click(); }, true);
+})();

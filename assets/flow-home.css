@@ -104,3 +104,14 @@ html[data-theme] .kb-item.active{background:var(--selected)!important}
 html[data-theme] .kb-delete{border:0;background:transparent;color:#ef6b6b;padding:6px 10px;border-radius:999px}
 .kb-empty{margin:auto;color:var(--muted);text-align:center}
 @media(max-width:800px){.kb{grid-template-columns:1fr}.kb-list{border-right:0;border-bottom:1px solid var(--line);max-height:220px}}
+
+/* phase 5: Kaelia drawer */
+.k-head{display:flex;align-items:center;gap:12px}.k-head img{border-radius:10px;flex:none}
+.k-head h2{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}.k-head span{display:block;font-size:12.5px;color:var(--muted)}
+#help-dialog .assistant-header{align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+#help-dialog .assistant-context{margin:0;padding:8px 18px;background:transparent;border:0;color:var(--muted);font-size:12.5px}
+#help-log .assistant-message{max-width:92%;margin:0 0 12px;padding:10px 14px;border-radius:18px 18px 18px 6px;background:var(--selected)}
+#help-log .assistant-message.from-user{margin-left:auto;border-radius:18px 18px 6px 18px;background:var(--blue);color:#fff}
+#help-log .assistant-message.from-user .message-author{display:none}
+#help-log .message-author{display:block;margin-bottom:2px;font-size:11.5px;font-weight:650;color:var(--muted);letter-spacing:.02em}
+#help-form textarea{border-radius:var(--r-m)}
