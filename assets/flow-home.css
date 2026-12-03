@@ -1,0 +1,51 @@
+/* Flow redesign, phase 1: shared top bar, tokens and the assistants screen. Loaded after every other Flow stylesheet. */
+:root{--r-s:10px;--r-m:14px;--r-l:20px;--ease:cubic-bezier(.22,1,.36,1);--bar-h:56px;--ok:#2fb36b;--warn:#d89a2b;--glass:color-mix(in srgb,var(--back) 78%,transparent)}
+html[data-theme] body{font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* top bar, same anatomy as the Workspace one */
+.flow-topbar{position:sticky;top:0;z-index:30;height:var(--bar-h);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:20px;padding:0 20px;background:var(--glass);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-bottom:1px solid var(--line)}
+.flow-topbar .synvio-brand{margin:0;padding:0}
+.flow-topbar .top-nav{display:flex;gap:4px;justify-self:start}
+.flow-topbar .top-nav a{padding:7px 13px;border-radius:999px;color:var(--muted);font-size:14px;font-weight:550;text-decoration:none;transition:background .2s var(--ease),color .2s var(--ease)}
+.flow-topbar .top-nav a:hover{background:var(--selected);color:var(--ink)}
+.flow-topbar .top-nav a.active{background:var(--selected);color:var(--ink)}
+.flow-topbar .top-actions{display:flex;gap:8px}
+html[data-theme] .flow-topbar .top-button{height:34px;padding:0 14px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:550}
+html[data-theme] .flow-topbar .top-button:hover:not(:disabled){background:var(--selected)!important;border-color:var(--line)}
+#editor.shell{height:calc(100dvh - var(--bar-h))!important}
+html[data-theme] #editor>.sidebar .synvio-brand,html[data-theme] #editor>.sidebar .sidebar-bottom .sidebar-actions-row{display:none!important}
+
+/* assistants screen */
+.agent-home{max-width:1080px;margin:0 auto;padding:44px 24px 72px}
+.home-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.agent-home h1{margin:0;font-size:34px;line-height:1.1;letter-spacing:-.025em;font-weight:680}
+.home-lead{margin:8px 0 0;font-size:17px;color:var(--muted)}
+html[data-theme] .agent-home .primary{height:42px;padding:0 20px;border-radius:999px;font-weight:620;font-size:15px}
+.home-stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin:26px 0 22px;color:var(--muted);font-size:14px}
+.home-stats strong{color:var(--ink);font-size:14px;font-weight:650;margin-right:3px}
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.agent-card{position:relative;display:flex;flex-direction:column;gap:10px;min-height:150px;padding:20px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--paper);cursor:pointer;transition:transform .25s var(--ease),border-color .2s,box-shadow .25s var(--ease)}
+.agent-card:hover,.agent-card:focus-visible{transform:translateY(-2px);border-color:color-mix(in srgb,var(--blue) 45%,var(--line));box-shadow:0 14px 40px #0000001f;outline:0}
+.agent-card:active{transform:translateY(0) scale(.992)}
+.agent-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.agent-right{display:flex;align-items:center;gap:8px;position:relative}
+.agent-card h3{margin:6px 0 0;font-size:19px;font-weight:650;letter-spacing:-.015em;overflow-wrap:anywhere}
+.agent-meta{margin:auto 0 0;color:var(--muted);font-size:13.5px}
+.agent-card .channel-badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--selected);color:var(--ink);border:0}
+.status-pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.status-pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.6}
+.status-pill.live{color:var(--ok)}.status-pill.live::before{background:var(--ok);opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 24%,transparent)}
+html[data-theme] .agent-card .kebab{width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;line-height:1;letter-spacing:1px;opacity:0;transition:opacity .2s}
+.agent-card:hover .kebab,.agent-card:focus-within .kebab,.agent-card .kebab[aria-expanded=true]{opacity:1}
+@media(hover:none){html[data-theme] .agent-card .kebab{opacity:1}}
+.agent-menu{position:absolute;right:0;top:34px;z-index:5;min-width:170px;padding:6px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--paper);box-shadow:0 18px 50px #0000004d}
+.agent-menu[hidden]{display:none}
+html[data-theme] .agent-menu button{width:100%;justify-content:flex-start;border:0;background:transparent;border-radius:var(--r-s);padding:9px 12px;text-align:left;font-size:14px}
+html[data-theme] .agent-menu .danger{color:#ef6b6b}
+.agent-empty{grid-column:1/-1;padding:40px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-l)}
+.home-links{display:flex;flex-wrap:wrap;gap:6px 22px;margin:34px 0 0;font-size:14px}
+.home-links a{color:var(--muted);text-decoration:none}.home-links a:hover{color:var(--ink)}
+@media(max-width:700px){.flow-topbar{grid-template-columns:auto 1fr;padding:0 12px;gap:10px}.flow-topbar .top-nav{display:none}.flow-topbar .top-actions{justify-self:end}.agent-home{padding:28px 16px 56px}.agent-home h1{font-size:28px}}
+@media(prefers-reduced-motion:reduce){.agent-card,.flow-topbar .top-nav a{transition:none}.agent-card:hover{transform:none}}
+.agent-grid .agent-card{align-items:stretch;justify-content:flex-start;text-align:left;grid-template-columns:none}
+.agent-grid .agent-card>*{min-width:0}
