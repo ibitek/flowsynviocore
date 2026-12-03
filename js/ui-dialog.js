@@ -45,3 +45,12 @@
   window.synvioConfirm = (message, options = {}) => open(message, {danger: dangerous(String(message)), ...(verb(message) ? {ok: verb(message).replace(/^./, c => c.toUpperCase())} : {}), ...options});
   window.synvioAlert = (message, options = {}) => open(message, {...options, alertOnly: true});
 })();
+// synvioCopy(text, field?) -> true when copied. Falls back to execCommand; leaves the field selected for Ctrl+C when both fail.
+window.synvioCopy = window.synvioCopy || (async (text, field) => {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const area = field || Object.assign(document.createElement('textarea'), {value: text});
+  if (!field) { area.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.append(area); }
+  area.focus(); area.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  if (!field) area.remove();
+  return ok;
+});

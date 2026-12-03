@@ -7,7 +7,14 @@
   const pl = /^pl\b/i.test(navigator.language || '');
   let state = null, busy = false, busySince = 0, busyTimer = 0, org = null;
   const el = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
-  const rich = (node, text) => { String(text || '').split(/(\*\*[^*\n]+\*\*)/).forEach(p => { if (/^\*\*[^*\n]+\*\*$/.test(p)) node.append(el('strong', '', p.slice(2, -2))); else if (p) node.append(document.createTextNode(p)); }); return node; };
+  const inline = (node, text) => { String(text || '').split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).forEach(p => { if (/^\*\*[^*\n]+\*\*$/.test(p)) node.append(el('strong', '', p.slice(2, -2))); else if (/^`[^`\n]+`$/.test(p)) node.append(el('code', 'fk-inline', p.slice(1, -1))); else if (p) node.append(document.createTextNode(p)); }); return node; };
+  function codeBox(code) {
+    const box = el('div', 'fk-code'), pre = el('pre', '', code.trim()), copy = el('button', 'fk-copy', pl ? 'Kopiuj' : 'Copy'); copy.type = 'button';
+    copy.addEventListener('click', async () => { const ok = await window.synvioCopy?.(code.trim()); copy.textContent = ok ? (pl ? 'Skopiowano' : 'Copied') : (pl ? 'Zaznacz i Ctrl+C' : 'Select and Ctrl+C'); setTimeout(() => { copy.textContent = pl ? 'Kopiuj' : 'Copy'; }, 2000); });
+    box.append(pre, copy); return box;
+  }
+  // code fences, and a bare widget <script> tag, show as a box with a Copy button
+  const rich = (node, text) => { String(text || '').split(/(```[a-z]*\n?[\s\S]*?```|<script src="https:\/\/flow\.synviocore\.xyz\/js\/flow-widget\.js"[^>]*><\/script>)/).forEach(p => { if (/^```/.test(p)) node.append(codeBox(p.replace(/^```[a-z]*\n?/, '').replace(/```$/, ''))); else if (/^<script/.test(p)) node.append(codeBox(p)); else if (p) inline(node, p); }); return node; };
   const button = (label, className, action) => { const b = el('button', className, label); b.type = 'button'; b.addEventListener('click', action); return b; };
   const T = pl ? {
     title: 'W czym pomóc?', text: 'Czytam Twoich asystentów i zmieniam ich na polecenie: ustawienia, instrukcje, wiedzę, wygląd. Każdą zmianę potwierdzasz, trafia do szkicu, publikujesz Ty.',
