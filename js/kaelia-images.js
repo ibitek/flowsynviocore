@@ -1,11 +1,11 @@
 // Pictures with Kaelia, the same in Workspace and Flow (kept identical in both repos):
 //  - attach: a paperclip in the composer, paste or drop; pictures are scaled down in the browser (longest side 1280 px)
-//    and sent with the message (at most 3), so Kaelia can read a screenshot, a photo or a logo;
+//    and sent with the message (at most 2, JPEG under 1 MB), so Kaelia can read a screenshot, a photo or a logo;
 //  - card: an image Kaelia made (generate_image) shown in the conversation, with Open and, where given, Use as logo;
 //  - confirm: the words on the confirmation card before an image is made (it uses workspace credit).
 (() => {
   if (window.KaeliaImages) return;
-  const MAX = 3, SIDE = 1280;
+  const MAX = 2, SIDE = 1280; // what the Kaelia model step accepts: 2 pictures, each under 1 MB
   const el = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
   const css = `
 .ki-tray{display:flex;gap:8px;flex-wrap:wrap;padding:0 2px 8px}
@@ -40,16 +40,17 @@
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close?.();
-    let url = canvas.toDataURL('image/webp', 0.86);
-    if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.86);
-    if (url.length > 1_800_000) url = canvas.toDataURL('image/jpeg', 0.7);
-    return url;
+    // JPEG on a white ground (transparent logos stay readable); smaller until it fits in 1 MB
+    const flat = document.createElement('canvas'); flat.width = canvas.width; flat.height = canvas.height;
+    const g = flat.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, flat.width, flat.height); g.drawImage(canvas, 0, 0);
+    for (const quality of [0.86, 0.75, 0.6, 0.45]) { const url = flat.toDataURL('image/jpeg', quality); if (url.length <= 1_300_000) return url; }
+    throw Error('size');
   }
 
   function attach({form, composer, input, flash, pl}) {
     let images = [];
-    const T = pl ? {add: 'Dodaj obraz', remove: 'Usuń obraz', many: 'Najwyżej 3 obrazy.', bad: 'Ten plik nie jest obrazem (PNG, JPEG, WebP).'}
-      : {add: 'Attach an image', remove: 'Remove image', many: 'At most 3 images.', bad: 'That file is not an image (PNG, JPEG, WebP).'};
+    const T = pl ? {add: 'Dodaj obraz', remove: 'Usuń obraz', many: 'Najwyżej 2 obrazy.', bad: 'Ten plik nie jest obrazem (PNG, JPEG, WebP).'}
+      : {add: 'Attach an image', remove: 'Remove image', many: 'At most 2 images.', bad: 'That file is not an image (PNG, JPEG, WebP).'};
     const tray = el('div', 'ki-tray'); tray.hidden = true; composer.before(tray);
     const picker = el('input'); picker.type = 'file'; picker.accept = 'image/png,image/jpeg,image/webp,image/gif'; picker.multiple = true; picker.hidden = true; picker.tabIndex = -1; picker.style.cssText = 'display:none!important'; picker.setAttribute('aria-hidden', 'true'); picker.dataset.picked = '1'; // the pages' file-button decorator leaves it alone
     const clip = el('button', 'ki-clip'); clip.type = 'button'; clip.setAttribute('aria-label', T.add); clip.title = T.add;
