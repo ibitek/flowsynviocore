@@ -110,7 +110,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
    if(bot?.id===requestedBot){await loadInstagramStatus();notice('Instagram disconnected. Existing conversations have been kept.');}
   }catch(error){notice(error.message);}finally{button.disabled=false;}
  }
- let bots=[],bot=null,c={},widget=null,testWidget=null,dirty=false;window.__flowState=()=>({bot,dirty});
+ let bots=[],bot=null,c={},widget=null,testWidget=null,dirty=false,orgId=null;window.__flowState=()=>({bot,dirty});
  let designDevice='desktop',previewWidth=1440,previewHeight=900;
  const layoutKeys=['format','width','height','fontSize','wx','wy','lx','ly','margin'];
  function layout(){return designDevice!=='desktop'&&c.responsive?.[designDevice]?.enabled?c.responsive[designDevice]:c;}
@@ -159,10 +159,18 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  // Opening a bot, switching bots and going back use the list already on screen; the list refreshes quietly afterwards.
  const remember=b=>{bot=b;const i=bots.findIndex(x=>x.id===b.id);if(i>=0)bots[i]=b;};
  window.__flowApi={revert:async()=>{if(!bot)return;if(dirty)await save();const r=await action('revert');remember(r.bot);fill();$('#save-state').textContent='Draft saved';}};
+ // Kaelia (js/flow-kaelia-agent.js): who is open, and a confirmed change_assistant applied to the draft, never published.
+ window.__flowKaelia={org:()=>orgId,bot:()=>bot&&{id:bot.id,name:bot.name,channel:c.channel||'web'},draft:id=>bot&&bot.id===id?structuredClone(c):structuredClone(bots.find(b=>b.id===id)?.draft||null),
+  async apply(change){const {applyAssistantChange}=await import('/lib/assistant-change.js?v=1');if(!bots.some(b=>b.id===change.id))throw Error('This assistant is not in the list. Refresh Flow.');
+   if(!bot||bot.id!==change.id){if(dirty)await autosave();show(change.id);}
+   const {next,field}=applyAssistantChange(c,change);c[field]=structuredClone(next[field]);
+   const input=document.querySelector('[data-config="'+field+'"]');if(input){if(input.type==='checkbox')input.checked=!!c[field];else input.value=c[field]??'';}
+   if(field==='mode')$('#handoff-toggle').checked=c.mode!=='ai';
+   knowledgeCount();renderNodes();widget?.update(c);dirtyState();clearTimeout(autoTimer);await autosave();return field;}};
  function show(id){const b=bots.find(x=>x.id===id);if(!b)return false;if(bot&&bot.id!==b.id&&typeof closeTest==='function')closeTest();bot=b;$('#agent-home').hidden=true;$('#editor').hidden=false;$('#bots').value=b.id;fill();return true;}
  function home(){bot=null;renderAgents();$('#agent-home').hidden=false;$('#editor').hidden=true;$('#help-dialog').hidden=true;widget?.destroy();}
  const refreshQuietly=()=>call({action:'list'}).then(r=>{if(r.role!=='admin')return;bots=r.bots;if(!bot){$('#bots').replaceChildren(...bots.map(b=>new Option(b.name,b.id)));renderAgents();}}).catch(()=>{});
- async function load(id){const r=await call({action:'list'});if(r.role!=='admin')throw Error('Only administrators can edit bots. Open Workspace chats to answer visitors.');bots=r.bots;
+ async function load(id){const r=await call({action:'list'});if(r.role!=='admin')throw Error('Only administrators can edit bots. Open Workspace chats to answer visitors.');bots=r.bots;orgId=r.organizationId||orgId;window.dispatchEvent(new CustomEvent('flow:ready',{detail:{org:orgId}}));
   $('#bots').replaceChildren(...bots.map(b=>new Option(b.name,b.id)));
   renderAgents();
   bot=bots.find(b=>b.id===id)||null;

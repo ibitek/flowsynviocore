@@ -4,15 +4,35 @@
   ],
   "rewrites": [
     {
+      "source": "/api/kaelia",
+      "destination": "https://app.synviocore.xyz/api/copilot"
+    },
+    {
       "source": "/api/wallet",
       "destination": "/api/flow"
     }
   ],
   "redirects": [
-    {"source": "/analytics.html", "destination": "https://app.synviocore.xyz/analytics.html", "permanent": false},
-    {"source": "/billing.html", "destination": "https://app.synviocore.xyz/billing.html", "permanent": false},
-    {"source": "/usage-history.html", "destination": "https://app.synviocore.xyz/usage-history.html", "permanent": false},
-    {"source": "/pricing.html", "destination": "https://app.synviocore.xyz/pricing.html", "permanent": false},
+    {
+      "source": "/analytics.html",
+      "destination": "https://app.synviocore.xyz/analytics.html",
+      "permanent": false
+    },
+    {
+      "source": "/billing.html",
+      "destination": "https://app.synviocore.xyz/billing.html",
+      "permanent": false
+    },
+    {
+      "source": "/usage-history.html",
+      "destination": "https://app.synviocore.xyz/usage-history.html",
+      "permanent": false
+    },
+    {
+      "source": "/pricing.html",
+      "destination": "https://app.synviocore.xyz/pricing.html",
+      "permanent": false
+    },
     {
       "source": "/flow",
       "destination": "/",

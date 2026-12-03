@@ -1,0 +1,198 @@
+// Kaelia in Flow studio: the same agent as in Workspace (same conversation rules, same wallet), through /api/kaelia,
+// which Vercel forwards to app.synviocore.xyz/api/copilot. She reads the assistants and proposes one field change at a time;
+// after "Yes, do it" this browser applies it to the draft (window.__flowKaelia.apply). Publishing stays the admin's click.
+(() => {
+  const sb = window.synvioSupabase; if (!sb) return;
+  const STORE = 'flow-kaelia:v1';
+  const pl = /^pl\b/i.test(navigator.language || '');
+  let state = null, busy = false, busySince = 0, busyTimer = 0, org = null;
+  const el = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
+  const rich = (node, text) => { String(text || '').split(/(\*\*[^*\n]+\*\*)/).forEach(p => { if (/^\*\*[^*\n]+\*\*$/.test(p)) node.append(el('strong', '', p.slice(2, -2))); else if (p) node.append(document.createTextNode(p)); }); return node; };
+  const button = (label, className, action) => { const b = el('button', className, label); b.type = 'button'; b.addEventListener('click', action); return b; };
+  const T = pl ? {
+    title: 'W czym pomóc?', text: 'Czytam Twoich asystentów i zmieniam ich na polecenie: ustawienia, instrukcje, wiedzę, wygląd. Każdą zmianę potwierdzasz, trafia do szkicu, publikujesz Ty.',
+    s: [['Przejrzyj tego asystenta', 'Przeczytaj otwartego asystenta i powiedz, co poprawić w instrukcjach i wiedzy.'], ['Ustaw godziny pracy', 'Ustaw godziny pracy tego asystenta: poniedziałek–piątek 9:00–17:00.'], ['Dopisz do wiedzy', 'Dopisz do wiedzy tego asystenta: '], ['Zmień kolor', 'Zmień kolor akcentu tego asystenta na #111112.']],
+    placeholder: 'Powiedz Kaelii, co zmienić…', yes: 'Tak, zrób to', no: 'Nie', confirm: 'Potwierdź zmianę', working: 'Kaelia pracuje', you: 'Ty', fresh: 'Nowa rozmowa.',
+    applied: 'Zapisano w szkicu. Sprawdź i opublikuj, gdy gotowe.', failed: 'Nie udało się zapisać w szkicu: ', before: 'Teraz', after: 'Po zmianie', hint: 'Enter wysyła · Kaelia proponuje, Ty decydujesz',
+    sub: 'Agent AI · zmienia szkic po potwierdzeniu', off: 'Kaelia nie jest jeszcze połączona. Poproś administratora.'
+  } : {
+    title: 'How can I help?', text: 'I read your assistants and change them on command: settings, instructions, knowledge, look. You confirm each change, it goes to the draft, and you publish.',
+    s: [['Review this assistant', 'Read the open assistant and tell me what to improve in its instructions and knowledge.'], ['Set working hours', 'Set this assistant\'s working hours to Monday–Friday 9:00–17:00.'], ['Add to knowledge', 'Add to this assistant\'s knowledge: '], ['Change the colour', 'Change this assistant\'s accent colour to #111112.']],
+    placeholder: 'Tell Kaelia what to change…', yes: 'Yes, do it', no: 'No', confirm: 'Confirm change', working: 'Kaelia is working', you: 'You', fresh: 'New conversation.',
+    applied: 'Saved to the draft. Review it and publish when ready.', failed: 'Could not save to the draft: ', before: 'Now', after: 'After', hint: 'Enter to send · Kaelia proposes, you decide',
+    sub: 'AI agent · changes the draft after you confirm', off: 'Kaelia is not connected yet. Ask an administrator.'
+  };
+  const CHIP = pl
+    ? {list_assistants: 'Przejrzała asystentów', read_assistant: 'Przeczytała asystenta', workspace_guide: 'Sprawdziła uprawnienia', list_knowledge: 'Przejrzała artykuły', read_knowledge: 'Przeczytała artykuł', search_knowledge: 'Przeszukała wiedzę'}
+    : {list_assistants: 'Listed the assistants', read_assistant: 'Read the assistant', workspace_guide: 'Checked permissions', list_knowledge: 'Listed articles', read_knowledge: 'Read an article', search_knowledge: 'Searched knowledge'};
+  let LABELS = {};
+  import('/lib/assistant-change.js?v=1').then(m => { LABELS = m.LABELS; }).catch(() => {});
+  const label = f => LABELS[f] || String(f || '').replace(/([A-Z])/g, ' $1').toLowerCase();
+  const changeText = a => {
+    const name = (window.__flowKaelia?.bot()?.id === a.id ? window.__flowKaelia.bot().name : '') || (pl ? 'asystenta' : 'the assistant');
+    const verb = a.operation === 'append' ? (pl ? 'Dopisać do' : 'Add to') : (pl ? 'Zmienić' : 'Change');
+    return pl ? `${verb} ${label(a.field)} — ${name}` : `${verb} the ${label(a.field)} of ${name}`;
+  };
+
+  // ---- drawer
+  const drawer = el('aside', 'fk-drawer'); drawer.id = 'fk-drawer'; drawer.setAttribute('aria-label', 'Kaelia'); drawer.dataset.open = 'false'; drawer.inert = true;
+  drawer.innerHTML = `<header class="fk-head"><img src="/assets/kaelia-logo.svg" width="30" height="30" alt=""><div><h2>Kaelia</h2><small id="fk-sub"></small></div>
+      <button id="fk-new" class="fk-icon" type="button" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="fk-close" class="fk-icon" type="button" aria-label="Close Kaelia" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div id="fk-log" class="fk-log" role="log" aria-live="polite"><div id="fk-empty" class="fk-empty"><p class="fk-empty-title"></p><p class="fk-empty-text"></p><div class="fk-suggestions" role="group" aria-label="Suggestions"></div></div></div>
+    <div id="fk-status" class="fk-status" role="status" aria-live="polite"></div>
+    <form id="fk-form" class="fk-form"><label class="sr-only" for="fk-input">Message for Kaelia</label><div class="fk-composer"><textarea id="fk-input" rows="1" maxlength="4000"></textarea>
+      <button id="fk-send" type="submit" aria-label="Send to Kaelia"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></form>
+    <small class="fk-hint"></small>`;
+  document.body.append(drawer);
+  const $ = id => document.getElementById(id);
+  const log = $('fk-log'), empty = $('fk-empty'), input = $('fk-input'), send = $('fk-send'), status = $('fk-status');
+  input.placeholder = T.placeholder; drawer.querySelector('.fk-hint').textContent = T.hint; $('fk-sub').textContent = T.sub;
+  const flash = t => { status.textContent = t; };
+  const save = () => { try { state ? sessionStorage.setItem(STORE, JSON.stringify(state)) : sessionStorage.removeItem(STORE); } catch {} };
+  try { state = JSON.parse(sessionStorage.getItem(STORE)) || null; } catch {}
+
+  const launchers = () => [document.getElementById('help'), document.getElementById('fk-top')].filter(Boolean);
+  function setOpen(value) {
+    drawer.dataset.open = String(value); drawer.inert = !value; document.body.classList.toggle('fk-open', value);
+    launchers().forEach(b => b.setAttribute('aria-expanded', String(value)));
+    if (value) { document.getElementById('help-dialog')?.setAttribute('hidden', ''); document.getElementById('editor')?.classList.remove('assistant-open'); render(); setTimeout(() => input.focus(), 50); }
+  }
+  const toggle = e => { e?.preventDefault(); e?.stopImmediatePropagation(); setOpen(drawer.dataset.open !== 'true'); };
+  // the Kaelia button in the editor, and one in the top bar so she is there on the home page too
+  const help = document.getElementById('help');
+  if (help) { help.onclick = null; help.addEventListener('click', toggle, true); help.setAttribute('aria-controls', 'fk-drawer'); }
+  const actions = document.querySelector('.flow-topbar .top-actions');
+  if (actions && !document.getElementById('fk-top')) {
+    const top = el('button', 'top-kaelia'); top.id = 'fk-top'; top.type = 'button'; top.setAttribute('aria-controls', 'fk-drawer'); top.setAttribute('aria-expanded', 'false');
+    top.innerHTML = '<img src="/assets/kaelia-logo.svg" width="22" height="22" alt=""><span>Kaelia</span>'; top.addEventListener('click', toggle);
+    actions.prepend(top);
+  }
+  $('fk-close').addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.dataset.open === 'true') setOpen(false); });
+  $('fk-new').addEventListener('click', () => { if (busy) return; state = null; save(); flash(T.fresh); render(); input.focus(); });
+  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; };
+  input.addEventListener('input', grow);
+
+  // ---- rendering
+  function chip(event) {
+    const a = event.arguments || {}, failed = event.status === 'failed' || event.status === 'refused', declined = event.status === 'declined';
+    let text = event.action === 'change_assistant' ? (failed || declined ? changeText(a) : (pl ? 'Zmieniła ' : 'Changed the ') + label(a.field))
+      : event.action === 'change_knowledge' ? (pl ? 'Artykuł wiedzy: ' : 'Knowledge article: ') + (a.title || a.id || '') : CHIP[event.action] || event.action.replace(/_/g, ' ');
+    if (declined) text = (pl ? 'Nie zrobiono: ' : 'Not done: ') + text; else if (failed) text = (pl ? 'Nie udało się: ' : 'Could not: ') + text;
+    const n = el('div', 'fk-chip' + (failed ? ' is-bad' : declined ? ' is-muted' : '')); n.append(el('span', 'fk-chip-icon', failed ? '!' : declined ? '–' : '✓'), el('span', '', text)); return n;
+  }
+  async function preview(card, a) {
+    if (a.field === undefined) return;
+    try {
+      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=1');
+      const draft = window.__flowKaelia?.draft(a.id); if (!draft) return;
+      const {before, after} = applyAssistantChange(draft, a);
+      const show = v => typeof v === 'string' ? (v.length > 1200 ? (a.operation === 'append' ? '…' + v.slice(-1200) : v.slice(0, 1200) + '…') : v || '—') : JSON.stringify(v);
+      const grid = el('div', 'fk-diff');
+      grid.append(el('span', 'fk-diff-label', T.before), el('pre', '', show(before)), el('span', 'fk-diff-label', T.after), el('pre', 'is-after', show(after)));
+      if (/^#[0-9a-f]{6}$/i.test(String(after))) grid.querySelector('.is-after').prepend(Object.assign(el('i', 'fk-swatch'), {style: 'background:' + after}));
+      card.querySelector('.fk-row').before(grid);
+    } catch (e) { card.querySelector('.fk-row').before(el('p', 'fk-warn', e.message)); }
+  }
+  function confirmCard(pending, a) {
+    const card = el('section', 'fk-confirm fk-transient'); card.setAttribute('role', 'group'); card.setAttribute('aria-label', T.confirm);
+    card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
+    const row = el('div', 'fk-row'); row.append(button(T.yes, 'fk-primary', () => decide(pending.id, true)), button(T.no, 'fk-ghost', () => decide(pending.id, false)));
+    card.append(row);
+    if (pending.action === 'change_assistant') preview(card, a);
+    return card;
+  }
+  function render() {
+    const events = state?.events || [];
+    log.querySelectorAll('.fk-item,.fk-transient').forEach(n => n.remove());
+    const hasUser = events.some(e => e.type === 'message' && e.role === 'user');
+    empty.hidden = hasUser;
+    if (!hasUser) {
+      empty.querySelector('.fk-empty-title').textContent = T.title; empty.querySelector('.fk-empty-text').textContent = T.text;
+      empty.querySelector('.fk-suggestions').replaceChildren(...T.s.map(([l, t]) => { const b = el('button'); b.type = 'button'; b.dataset.command = t; b.append(el('b', '', l)); return b; }));
+    }
+    let last = '';
+    events.forEach((e, i) => {
+      let node = null;
+      if (e.type === 'message' && e.text) {
+        if (e.role === 'assistant' && i === 0) return;
+        const mine = e.role === 'user'; node = el('div', 'fk-turn ' + (mine ? 'is-user' : 'is-kaelia'));
+        if ((mine ? 'u' : 'k') !== last) node.append(el('span', 'fk-who', mine ? T.you : 'Kaelia'));
+        node.append(rich(el('div', 'fk-msg'), e.text)); last = mine ? 'u' : 'k';
+      } else if (e.type === 'action') { node = chip(e); last = 'k'; }
+      if (node) { node.classList.add('fk-item'); log.append(node); }
+    });
+    if (state?.pending?.kind === 'confirm') {
+      const card = [...events].reverse().find(e => e.type === 'confirmation_required' && e.pending_id === state.pending.id);
+      log.append(confirmCard(state.pending, card?.arguments || {}));
+    }
+    if (busy) { const w = el('div', 'fk-working fk-transient'); w.append(el('span', 'fk-orb'), el('span', '', T.working), el('span', 'fk-elapsed', '')); log.append(w); }
+    log.scrollTop = log.scrollHeight;
+  }
+  const setBusy = v => {
+    busy = v; clearInterval(busyTimer); busySince = v ? Date.now() : 0;
+    if (v) busyTimer = setInterval(() => { const n = log.querySelector('.fk-elapsed'); if (n) { const s = Math.floor((Date.now() - busySince) / 1000); n.textContent = s >= 2 ? s + ' s' : ''; } }, 1000);
+    drawer.classList.toggle('is-busy', v); send.disabled = input.disabled = v; render();
+  };
+
+  // ---- confirmed changes, applied once by this browser with the admin's session
+  async function applyChanges() {
+    if (!state) return;
+    state.applied = state.applied || [];
+    for (const [i, e] of (state.events || []).entries()) {
+      if (e.type !== 'action' || e.status !== 'done' || state.applied.includes(i) || !['change_assistant', 'change_knowledge'].includes(e.action)) continue;
+      state.applied.push(i); save();
+      const a = e.arguments || {};
+      try {
+        if (e.action === 'change_assistant') { await window.__flowKaelia.apply(a); flash(T.applied); }
+        else {
+          let r;
+          if (a.action === 'create') r = await sb.from('knowledge_documents').insert({organization_id: org, title: a.title, content_text: a.content, status: 'ready', source_type: 'text'});
+          else if (a.action === 'update') r = await sb.from('knowledge_documents').update({title: a.title, content_text: a.content, status: 'ready', source_type: 'text', updated_at: new Date().toISOString()}).eq('organization_id', org).eq('id', a.id);
+          else if (a.action === 'delete') r = await sb.from('knowledge_documents').delete().eq('organization_id', org).eq('id', a.id);
+          if (!r || r.error) throw Error(r?.error?.message || 'error');
+          flash(pl ? 'Zapisano w wiedzy firmy.' : 'Saved to company knowledge.');
+        }
+      } catch (error) { flash(T.failed + error.message); }
+    }
+  }
+
+  // ---- server
+  async function call(body) {
+    const {data} = await sb.auth.getSession(); if (!data?.session) throw Error('Sign in again.');
+    org = org || window.__flowKaelia?.org(); if (!org) throw Error(pl ? 'Flow jeszcze się ładuje. Spróbuj za chwilę.' : 'Flow is still loading. Try again in a moment.');
+    const response = await fetch('/api/kaelia', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token},
+      body: JSON.stringify({...body, kind: 'page', page: 'flow', org, bot: window.__flowKaelia?.bot()?.id})});
+    const value = await response.json().catch(() => ({}));
+    if (!response.ok || !value.ok) { const f = Error(value.error || 'Kaelia could not answer.'); f.code = value.code; f.status = response.status; throw f; }
+    return value;
+  }
+  const rid = () => 'fk-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+  async function command(text) {
+    if (busy || !text.trim()) return;
+    flash(''); state = state || {events: [], pending: null, applied: []};
+    state.events = [...(state.events || []), {type: 'message', role: 'user', text}];
+    input.value = ''; grow(); setBusy(true);
+    try {
+      if (!state.conversationId) { const started = await call({op: 'kaelia_start'}); state.conversationId = started.conversationId; state.events = [...(started.events || []), ...state.events]; }
+      const value = await call({op: 'kaelia_send', conversationId: state.conversationId, text, requestId: rid()});
+      state.events = value.events || state.events; state.pending = value.pending || null; save();
+    } catch (error) {
+      const l = state.events.at(-1); if (l && l.role === 'user' && l.text === text) state.events.pop();
+      if (error.status === 404) state.conversationId = null;
+      flash(error.code === 'KAELIA_NOT_CONFIGURED' ? T.off : error.message); input.value = text; grow();
+    } finally { setBusy(false); await applyChanges(); render(); }
+  }
+  async function decide(id, accept) {
+    if (busy || !state?.conversationId) return;
+    state.pending = null; setBusy(true);
+    try { const v = await call({op: 'kaelia_confirm', conversationId: state.conversationId, pendingId: id, accept, requestId: rid()}); state.events = v.events || state.events; state.pending = v.pending || null; save(); }
+    catch (error) { flash(error.message); }
+    finally { setBusy(false); await applyChanges(); render(); }
+  }
+  $('fk-form').addEventListener('submit', e => { e.preventDefault(); command(input.value.trim()); });
+  input.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return; e.preventDefault(); if (!e.repeat) $('fk-form').requestSubmit(); });
+  log.addEventListener('click', e => { const t = e.target.closest('[data-command]'); if (!t) return; const text = t.dataset.command; if (/: $/.test(text)) { input.value = text; grow(); input.focus(); } else command(text); });
+  window.addEventListener('flow:ready', e => { org = e.detail?.org || org; });
+})();
