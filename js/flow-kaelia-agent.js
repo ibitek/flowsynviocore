@@ -62,7 +62,7 @@
   function setOpen(value) {
     drawer.dataset.open = String(value); drawer.inert = !value; document.body.classList.toggle('fk-open', value);
     launchers().forEach(b => b.setAttribute('aria-expanded', String(value)));
-    if (value) { document.getElementById('help-dialog')?.setAttribute('hidden', ''); document.getElementById('editor')?.classList.remove('assistant-open'); render(); setTimeout(() => input.focus(), 50); }
+    if (value) { document.getElementById('help-dialog')?.setAttribute('hidden', ''); document.getElementById('editor')?.classList.remove('assistant-open'); render(); setTimeout(() => input.focus(), 50); syncThread(); }
   }
   const toggle = e => { e?.preventDefault(); e?.stopImmediatePropagation(); setOpen(drawer.dataset.open !== 'true'); };
   // the Kaelia button in the editor, and one in the top bar so she is there on the home page too
@@ -76,7 +76,8 @@
   }
   $('fk-close').addEventListener('click', () => setOpen(false));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.dataset.open === 'true') setOpen(false); });
-  $('fk-new').addEventListener('click', () => { if (busy) return; state = null; save(); flash(T.fresh); render(); input.focus(); });
+  const newThread = () => { if (busy) return; state = null; save(); flash(T.fresh); render(); input.focus(); };
+  $('fk-new').addEventListener('click', () => { threads?.close(); newThread(); });
   const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; };
   input.addEventListener('input', grow);
 
@@ -137,6 +138,29 @@
     }
     if (busy) { const w = el('div', 'fk-working fk-transient'); w.append(el('span', 'fk-orb'), el('span', '', T.working), el('span', 'fk-elapsed', '')); log.append(w); }
     log.scrollTop = log.scrollHeight;
+  }
+  // ---- threads: the same list as in Workspace; the newest thread carries on here
+  async function openThread(id, quiet) {
+    if (busy || !id) return;
+    setBusy(true);
+    try {
+      const v = await call({op: 'kaelia_open', conversationId: id});
+      const events = v.events || [];
+      state = {conversationId: id, events, pending: v.pending || null, applied: events.map((_, i) => i)}; save();
+      if (!quiet) flash('');
+    } catch (error) {
+      if (error.status === 404 && state?.conversationId === id) { state = null; save(); }
+      if (!quiet) flash(error.message);
+    } finally { setBusy(false); }
+  }
+  let synced = false;
+  async function syncThread() {
+    if (synced) return;
+    org = org || window.__flowKaelia?.org(); if (!org) return;
+    synced = true;
+    if (state?.conversationId) return openThread(state.conversationId, true);
+    const latest = await threads?.latest();
+    if (latest && !state) await openThread(latest.id, true);
   }
   const setBusy = v => {
     busy = v; clearInterval(busyTimer); busySince = v ? Date.now() : 0;
@@ -201,12 +225,14 @@
     catch (error) { flash(error.message); }
     finally { setBusy(false); await applyChanges(); render(); }
   }
+  const threads = window.KaeliaThreads?.attach({drawer, header: drawer.querySelector('.fk-head'), before: $('fk-new'), call, pl,
+    current: () => state?.conversationId, pick: id => openThread(id), fresh: newThread});
   $('fk-form').addEventListener('submit', e => { e.preventDefault(); command(input.value.trim()); });
   input.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return; e.preventDefault(); if (!e.repeat) $('fk-form').requestSubmit(); });
   log.addEventListener('click', e => { const t = e.target.closest('[data-command]'); if (!t) return; const text = t.dataset.command; if (/: $/.test(text)) { input.value = text; grow(); input.focus(); } else command(text); });
   window.addEventListener('flow:ready', e => { org = e.detail?.org || org; });
   // the prompt on the Flow home page: say what to build, Kaelia does it in the side panel
-  window.FlowKaelia = {open: () => setOpen(true), send: text => { setOpen(true); command(text); }};
+  window.FlowKaelia = {open: () => setOpen(true), send: text => { synced = true; setOpen(true); command(text); }};
   const homeForm = document.getElementById('home-kaelia');
   if (homeForm) {
     const field = homeForm.querySelector('input');
