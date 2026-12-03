@@ -140,3 +140,18 @@ html[data-theme] .flow-topbar .top-button{white-space:nowrap}
 #publish-changes .change-list{margin:12px 0 16px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
 #publish-changes .change-list li{padding:4px 11px;border-radius:999px;background:var(--selected);color:var(--ink);font-size:13px}
 #publish-changes .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* Knowledge tabs and quick-answer cards */
+.kn-tabs{display:inline-flex;gap:4px;padding:3px;margin:4px 0 18px;border:1px solid var(--line);border-radius:999px}
+.kn-tabs button{height:32px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer}
+.kn-tabs button[aria-selected=true]{background:var(--selected);color:var(--ink)}
+#kn-rules>.row{margin:0 0 14px;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.rule .rule-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.rule .rule-head h3{margin:0;font-size:16px}
+.rule-badge{padding:3px 10px;border-radius:999px;background:var(--selected);color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap}
+.rule-buttons{display:grid;gap:8px;margin:14px 0}.rule-label{font-size:13px;font-weight:600;color:var(--muted)}
+.rule-button{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
+.rule-x{width:34px;height:34px;padding:0;border-radius:999px;font-size:18px;line-height:1}
+.rule-buttons>button{justify-self:start}
+.rule-delete{margin-top:12px;color:#d6584f}
+.rule-empty{padding:18px 4px}
+@media(max-width:560px){.rule-button{grid-template-columns:1fr auto}.rule-button select{grid-column:1/2}}
