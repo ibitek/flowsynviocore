@@ -135,7 +135,7 @@
 (() => {
   const area = document.getElementById('custom-css'), out = document.getElementById('css-problem');
   if (!area || !out) return;
-  import('/lib/assistant-change.js?v=3').then(({cssProblem}) => {
+  import('/lib/assistant-change.js?v=4').then(({cssProblem}) => {
     const check = () => { out.textContent = cssProblem(area.value); area.toggleAttribute('aria-invalid', !!out.textContent); };
     ['input', 'focus', 'change'].forEach(evt => area.addEventListener(evt, check));
   }).catch(() => {});

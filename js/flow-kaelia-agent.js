@@ -28,7 +28,7 @@
     ? {list_assistants: 'Przejrzała asystentów', read_assistant: 'Przeczytała asystenta', workspace_guide: 'Sprawdziła uprawnienia', list_knowledge: 'Przejrzała artykuły', read_knowledge: 'Przeczytała artykuł', search_knowledge: 'Przeszukała wiedzę'}
     : {list_assistants: 'Listed the assistants', read_assistant: 'Read the assistant', workspace_guide: 'Checked permissions', list_knowledge: 'Listed articles', read_knowledge: 'Read an article', search_knowledge: 'Searched knowledge'};
   let LABELS = {};
-  import('/lib/assistant-change.js?v=3').then(m => { LABELS = m.LABELS; }).catch(() => {});
+  import('/lib/assistant-change.js?v=4').then(m => { LABELS = m.LABELS; }).catch(() => {});
   const label = f => LABELS[f] || String(f || '').replace(/([A-Z])/g, ' $1').toLowerCase();
   const CHN = {web: pl ? 'czat na stronie' : 'website chat', email: 'email', instagram: 'Instagram', messenger: 'Messenger', whatsapp: 'WhatsApp'};
   const botName = id => (window.__flowKaelia?.name?.(id)) || (pl ? 'asystenta' : 'the assistant');
@@ -100,14 +100,18 @@
     let text = event.action === 'create_assistant' ? (failed || declined ? createText(a) : (pl ? 'Utworzyła „' : 'Created “') + a.name + (pl ? '”' : '”'))
       : event.action === 'delete_assistant' ? (failed || declined ? (pl ? 'Usunięcie asystenta' : 'Deleting the assistant') : (pl ? 'Usunęła asystenta' : 'Deleted the assistant'))
       : event.action === 'change_assistant' ? (failed || declined ? changeText(a) : (pl ? 'Zmieniła ' : 'Changed the ') + label(a.field))
+      : event.action === 'change_assistant_fields' ? (failed || declined ? manyText(a) : (pl ? 'Zmieniła: ' : 'Changed: ') + manyFields(a))
       : event.action === 'change_knowledge' ? (pl ? 'Artykuł wiedzy: ' : 'Knowledge article: ') + (a.title || a.id || '') : CHIP[event.action] || event.action.replace(/_/g, ' ');
     if (declined) text = (pl ? 'Nie zrobiono: ' : 'Not done: ') + text; else if (failed) text = (pl ? 'Nie udało się: ' : 'Could not: ') + text;
     const n = el('div', 'fk-chip' + (failed ? ' is-bad' : declined ? ' is-muted' : '')); n.append(el('span', 'fk-chip-icon', failed ? '!' : declined ? '–' : '✓'), el('span', '', text + (event.clientError ? ' — ' + event.clientError : ''))); return n;
   }
+  function manyList(a) { try { return JSON.parse(a.changes || '[]'); } catch { return []; } }
+  function manyFields(a) { return [...new Set(manyList(a).map(x => label(x.field)))].join(', '); }
+  function manyText(a) { return (pl ? 'Zmienić ' : 'Change ') + (a.summary || (pl ? 'asystenta' : 'the assistant')); }
   async function preview(card, a) {
     if (a.field === undefined) return;
     try {
-      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=3');
+      const {applyAssistantChange} = await import('/lib/assistant-change.js?v=4');
       const draft = window.__flowKaelia?.draft(a.id); if (!draft) return;
       const {before, after} = applyAssistantChange(draft, a);
       const show = v => typeof v === 'string' ? (v.length > 1200 ? (a.operation === 'append' ? '…' + v.slice(-1200) : v.slice(0, 1200) + '…') : v || '—') : JSON.stringify(v);
@@ -120,12 +124,22 @@
   function confirmCard(pending, a) {
     const card = el('section', 'fk-confirm fk-transient'); card.setAttribute('role', 'group'); card.setAttribute('aria-label', T.confirm);
     if (pending.action === 'generate_image' && window.KaeliaImages) card.append(el('span', 'fk-kicker', T.confirm), window.KaeliaImages.confirm(a, pl));
-    else card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'create_assistant' ? createText(a) + '?' : pending.action === 'delete_assistant' ? deleteText(a) : pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
+    else card.append(el('span', 'fk-kicker', T.confirm), el('p', '', pending.action === 'create_assistant' ? createText(a) + '?' : pending.action === 'delete_assistant' ? deleteText(a) : pending.action === 'change_assistant' ? changeText(a) + '?' : pending.action === 'change_assistant_fields' ? manyText(a) + '?' : pending.action === 'change_knowledge' ? (pl ? 'Zapisać artykuł „' : 'Save the article “') + (a.title || a.id) + (pl ? '”?' : '”?') : pending.preview));
     const row = el('div', 'fk-row'); row.append(button(pending.action === 'delete_assistant' ? (pl ? 'Tak, usuń' : 'Yes, delete') : T.yes, 'fk-primary' + (pending.action === 'delete_assistant' ? ' is-danger' : ''), () => decide(pending.id, true)), button(T.no, 'fk-ghost', () => decide(pending.id, false)));
     card.append(row);
     if (pending.action === 'change_assistant') preview(card, a);
+    if (pending.action === 'change_assistant_fields') {
+      const ul = el('ul', 'fk-changes');
+      for (const x of manyList(a)) { const li = el('li', '', label(x.field) + ': '); const v = String(x.value ?? ''); if (/^#[0-9a-f]{6}$/i.test(v)) li.append(Object.assign(el('i', 'fk-swatch'), {style: 'background:' + v})); li.append(el('span', '', v.length > 80 ? v.slice(0, 80) + '…' : v)); ul.append(li); }
+      card.querySelector('.fk-row').before(ul);
+    }
     return card;
   }
+  let stick = true;
+  const toBottom = () => { if (stick) log.scrollTop = log.scrollHeight; };
+  log.addEventListener('scroll', () => { stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; }, {passive: true});
+  log.addEventListener('load', toBottom, true);
+  new MutationObserver(toBottom).observe(log, {childList: true, subtree: true});
   function render() {
     const events = state?.events || [];
     log.querySelectorAll('.fk-item,.fk-transient').forEach(n => n.remove());
@@ -152,7 +166,7 @@
       log.append(confirmCard(state.pending, card?.arguments || {}));
     }
     if (busy) { const w = el('div', 'fk-working fk-transient'); w.append(el('span', 'fk-orb'), el('span', '', T.working), el('span', 'fk-elapsed', '')); log.append(w); }
-    log.scrollTop = log.scrollHeight;
+    if (stick) log.scrollTop = log.scrollHeight;
   }
   // ---- threads: the same list as in Workspace; the newest thread carries on here
   async function openThread(id, quiet) {
@@ -180,7 +194,10 @@
   const setBusy = v => {
     busy = v; clearInterval(busyTimer); busySince = v ? Date.now() : 0;
     if (v) busyTimer = setInterval(() => { const n = log.querySelector('.fk-elapsed'); if (n) { const s = Math.floor((Date.now() - busySince) / 1000); n.textContent = s >= 2 ? s + ' s' : ''; } }, 1000);
-    drawer.classList.toggle('is-busy', v); send.disabled = input.disabled = v; pics?.disable(v); render();
+    drawer.classList.toggle('is-busy', v); input.disabled = v; send.disabled = false; pics?.disable(v);
+    send.classList.toggle('is-stop', v); send.setAttribute('aria-label', v ? (pl ? 'Zatrzymaj' : 'Stop') : 'Send to Kaelia');
+    send.innerHTML = v ? '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+    render();
   };
 
   // ---- confirmed changes, applied once by this browser with the admin's session
@@ -188,11 +205,12 @@
     if (!state) return;
     state.applied = state.applied || [];
     for (const [i, e] of (state.events || []).entries()) {
-      if (e.type !== 'action' || e.status !== 'done' || state.applied.includes(i) || !['change_assistant', 'change_knowledge', 'create_assistant', 'delete_assistant'].includes(e.action)) continue;
+      if (e.type !== 'action' || e.status !== 'done' || state.applied.includes(i) || !['change_assistant', 'change_assistant_fields', 'change_knowledge', 'create_assistant', 'delete_assistant'].includes(e.action)) continue;
       state.applied.push(i); save();
       const a = e.arguments || {};
       try {
         if (e.action === 'change_assistant') { await window.__flowKaelia.apply(a); flash(T.applied); }
+        else if (e.action === 'change_assistant_fields') { await window.__flowKaelia.applyMany(a.id, a.changes); flash(T.applied); }
         else if (e.action === 'create_assistant') { await window.__flowKaelia.create(a); flash(pl ? 'Utworzono. Asystent jest otwarty jako szkic.' : 'Created. The assistant is open as a draft.'); }
         else if (e.action === 'delete_assistant') { await window.__flowKaelia.remove(a.id); flash(pl ? 'Asystent usunięty.' : 'Assistant deleted.'); }
         else {
@@ -208,12 +226,13 @@
   }
 
   // ---- server
-  async function call(body) {
+  let turn = null; // the AbortController of the request Kaelia is working on
+  async function call(body, signal) {
     const {data} = await sb.auth.getSession(); if (!data?.session) throw Error('Sign in again.');
     org = org || window.__flowKaelia?.org(); if (!org) throw Error(pl ? 'Flow jeszcze się ładuje. Spróbuj za chwilę.' : 'Flow is still loading. Try again in a moment.');
     const response = await fetch('/api/kaelia', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token},
-      body: JSON.stringify({...body, kind: 'page', page: 'flow', org, bot: window.__flowKaelia?.bot()?.id})});
-    const value = await response.json().catch(() => ({}));
+      body: JSON.stringify({...body, kind: 'page', page: 'flow', org, bot: window.__flowKaelia?.bot()?.id}), signal});
+    const value = await response.json().catch(error => { if (error.name === 'AbortError') throw error; return {}; });
     if (!response.ok || !value.ok) { const f = Error(value.error || 'Kaelia could not answer.'); f.code = value.code; f.status = response.status; throw f; }
     return value;
   }
@@ -227,24 +246,33 @@
     input.value = ''; grow(); pics?.clear(); setBusy(true);
     try {
       if (!state.conversationId) { const started = await call({op: 'kaelia_start'}); state.conversationId = started.conversationId; state.events = [...(started.events || []), ...state.events]; }
-      const value = await call({op: 'kaelia_send', conversationId: state.conversationId, text, images: images.length ? images : undefined, requestId: rid()});
+      turn = new AbortController();
+      const value = await call({op: 'kaelia_send', conversationId: state.conversationId, text, images: images.length ? images : undefined, requestId: rid()}, turn.signal);
       state.events = value.events || state.events; state.pending = value.pending || null; save();
     } catch (error) {
+      if (error.name === 'AbortError') { stopped(); return; }
       const l = state.events.at(-1); if (l && l.role === 'user' && l.text === text) state.events.pop();
       if (error.status === 404) state.conversationId = null;
       flash(error.code === 'KAELIA_NOT_CONFIGURED' ? T.off : error.message); input.value = text; grow(); pics?.restore(images);
-    } finally { setBusy(false); await applyChanges(); render(); }
+    } finally { turn = null; if (busy) { setBusy(false); await applyChanges(); render(); } }
+  }
+  // Stop: stop waiting at once. Whatever the turn still produces is shown as history next time, never applied (changes need a fresh Yes).
+  function stopped() {
+    const n = (state?.events || []).length; state.applied = [...new Set([...(state.applied || []), ...Array.from({length: n + 50}, (_, i) => i)])];
+    state.events = [...(state.events || []), {type: 'message', role: 'assistant', text: pl ? 'Zatrzymano. Napisz, co dalej.' : 'Stopped. Tell me what to do next.'}]; save();
+    setBusy(false); flash(pl ? 'Zatrzymano.' : 'Stopped.'); input.focus();
   }
   async function decide(id, accept) {
     if (busy || !state?.conversationId) return;
     state.pending = null; setBusy(true);
-    try { const v = await call({op: 'kaelia_confirm', conversationId: state.conversationId, pendingId: id, accept, requestId: rid()}); state.events = v.events || state.events; state.pending = v.pending || null; save(); }
-    catch (error) { flash(error.message); }
-    finally { setBusy(false); await applyChanges(); render(); }
+    try { turn = new AbortController(); const v = await call({op: 'kaelia_confirm', conversationId: state.conversationId, pendingId: id, accept, requestId: rid()}, turn.signal); state.events = v.events || state.events; state.pending = v.pending || null; save(); }
+    catch (error) { if (error.name === 'AbortError') { stopped(); return; } flash(error.message); }
+    finally { turn = null; if (busy) { setBusy(false); await applyChanges(); render(); } }
   }
   const threads = window.KaeliaThreads?.attach({drawer, header: drawer.querySelector('.fk-head'), before: $('fk-new'), call, pl,
     current: () => state?.conversationId, pick: id => openThread(id), fresh: newThread});
-  $('fk-form').addEventListener('submit', e => { e.preventDefault(); command(input.value.trim()); });
+  $('fk-form').addEventListener('submit', e => { e.preventDefault(); if (busy) { turn?.abort(); return; } command(input.value.trim()); });
+  drawer.addEventListener('keydown', e => { if (e.key === 'Escape' && busy && turn) { e.preventDefault(); turn.abort(); } });
   input.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return; e.preventDefault(); if (!e.repeat) $('fk-form').requestSubmit(); });
   log.addEventListener('click', e => { const t = e.target.closest('[data-command]'); if (!t) return; const text = t.dataset.command; if (/: $/.test(text)) { input.value = text; grow(); input.focus(); } else command(text); });
   window.addEventListener('flow:ready', e => { org = e.detail?.org || org; });
