@@ -110,7 +110,7 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
    if(bot?.id===requestedBot){await loadInstagramStatus();notice('Instagram disconnected. Existing conversations have been kept.');}
   }catch(error){notice(error.message);}finally{button.disabled=false;}
  }
- let bots=[],bot=null,c={},widget=null,testWidget=null,dirty=false;
+ let bots=[],bot=null,c={},widget=null,testWidget=null,dirty=false;window.__flowState=()=>({bot,dirty});
  let designDevice='desktop',previewWidth=1440,previewHeight=900;
  const layoutKeys=['format','width','height','fontSize','wx','wy','lx','ly','margin'];
  function layout(){return designDevice!=='desktop'&&c.responsive?.[designDevice]?.enabled?c.responsive[designDevice]:c;}

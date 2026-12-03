@@ -65,3 +65,22 @@ html[data-theme] #test-close{width:32px;padding:0;font-size:18px;line-height:1}
 .test-dock[data-channel=messenger] #test-stage,.test-dock[data-channel=instagram] #test-stage{width:100%;height:auto}
 .dock-note{margin:0;padding:12px 18px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
 @media(max-width:1180px){#editor.shell.test-open{grid-template-columns:236px minmax(0,1fr)}.test-dock{position:fixed;right:0;top:var(--bar-h);bottom:0;width:min(420px,100vw);z-index:25;box-shadow:-20px 0 60px #0006}}
+
+/* phase 3: six pages, calm intros, folded advanced settings, publish bar */
+.content{padding-bottom:84px}
+.intro{margin-bottom:18px}.intro h2{font-size:26px;letter-spacing:-.02em;margin:0 0 4px}.intro p{margin:0;color:var(--muted)}
+.sub-block{margin-top:34px}.sub-title{font-size:22px;letter-spacing:-.02em;margin:0 0 14px}
+details.advanced{margin:18px 0;border:1px solid var(--line);border-radius:var(--r-m);background:var(--paper)}
+details.advanced>summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:600;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+details.advanced>summary::-webkit-details-marker{display:none}
+details.advanced>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s var(--ease)}
+details.advanced[open]>summary::after{transform:rotate(-135deg)}
+details.advanced[open]>summary{color:var(--ink)}
+details.advanced>:not(summary){margin:0 14px 14px}
+details.advanced>fieldset.card,details.advanced>.card{border:0;box-shadow:none;background:transparent;padding:4px}
+.publish-bar{position:sticky;bottom:0;z-index:12;display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--glass);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
+#publish-text{flex:1;color:var(--muted);font-size:14px}
+.bar-dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.bar-dot[data-state=ok]{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.bar-dot[data-state=diff]{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 25%,transparent)}
+html[data-theme] .publish-bar .primary{height:38px;padding:0 20px;border-radius:999px;font-weight:620}
