@@ -123,8 +123,11 @@ const connectIntro=$('[data-panel="connect"] .intro');const publishIntro=$('[dat
  function customViewport(){previewWidth=Math.max(280,Math.min(2560,Number($('#viewport-width').value)||1440));previewHeight=Math.max(320,Math.min(1600,Number($('#viewport-height').value)||900));setDevice(previewWidth<=600?'phone':previewWidth<=1024?'tablet':'desktop',false);}
  $('#viewport-width').onchange=customViewport;$('#viewport-height').onchange=customViewport;$('#rotate-preview').onclick=()=>{[previewWidth,previewHeight]=[previewHeight,previewWidth];$('#viewport-width').value=previewWidth;$('#viewport-height').value=previewHeight;customViewport();};new ResizeObserver(scalePreview).observe($('#preview-fit'));
  async function buttonAction(button,pending,done,fn){if(button.disabled)return;const label=button.textContent;button.disabled=true;button.classList.add('is-working');button.textContent=pending;notice('');try{await fn();const restored=button.textContent===pending?label:button.textContent;button.textContent=done;button.classList.add('is-success');setTimeout(()=>{button.textContent=restored;button.classList.remove('is-success');},1600);}catch(e){notice(e.message);button.textContent='Try again';setTimeout(()=>button.textContent=label,1600);}finally{button.disabled=false;button.classList.remove('is-working');}}
+ let noticeTimer;
  const notice=t=>{
-  $('#notice').textContent=t;
+  const bar=$('#notice');clearTimeout(noticeTimer);bar.replaceChildren();
+  if(t){const text=document.createElement('span');text.textContent=t;const close=document.createElement('button');close.type='button';close.className='notice-close';close.setAttribute('aria-label','Dismiss');close.textContent='×';close.onclick=()=>notice('');bar.append(text,close);
+   if(!/sign.in|administrator|authentication/i.test(t))noticeTimer=setTimeout(()=>notice(''),Math.min(12000,4000+t.length*40));}
   let homeNotice=$('#home-notice');
   if(!homeNotice){homeNotice=document.createElement('div');homeNotice.id='home-notice';homeNotice.className='card';homeNotice.setAttribute('role','status');$('#agent-home').prepend(homeNotice);}
   homeNotice.replaceChildren();homeNotice.hidden=!t;
