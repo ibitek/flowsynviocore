@@ -8,3 +8,11 @@
 .wa-connection[data-state=expired]{border-color:#c5893e}.wa-connection .wa-caption{font-size:12px}
 .channel-picker{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.channel-badge.whatsapp{background:#25d36618;color:var(--ink)}
 @media(max-width:600px){.wa-connection .wa-actions{display:grid}.wa-connection button{width:100%;white-space:normal}}
+
+.wa-connection .wa-signup{margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
+.wa-connection .wa-signup h4{margin:0 0 6px;font-size:15px;color:var(--ink)}
+.wa-connection .wa-signup p{margin:0}
+.wa-connection .wa-primary{background:#1877f2!important;border-color:#1877f2!important;color:#fff!important}
+.wa-connection .wa-primary:disabled{opacity:.5}
+.wa-connection .wa-numbers{display:grid;gap:8px;margin-top:12px}
+.wa-connection .wa-numbers button{justify-content:flex-start;text-align:left}

@@ -8,6 +8,67 @@
   const r=await fetch(url,{method:body?'POST':'GET',headers:{authorization:'Bearer '+data.session.access_token,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify({botId:ctx.botId,...body})}:{})});
   const result=await r.json();if(!r.ok)throw Error(result.error||'WhatsApp is unavailable.');return result;
  }
+
+ let sdk;
+ function facebook(appId,version){
+  if(window.FB)return Promise.resolve(window.FB);
+  return sdk||=new Promise((resolve,reject)=>{
+   window.fbAsyncInit=()=>{window.FB.init({appId,autoLogAppEvents:true,xfbml:false,version});resolve(window.FB);};
+   const script=document.createElement('script');script.src='https://connect.facebook.net/en_US/sdk.js';script.async=true;script.crossOrigin='anonymous';
+   script.onerror=()=>{sdk=null;reject(Error('Facebook could not be loaded. Allow connect.facebook.net (ad blockers can block it) and try again.'));};
+   document.head.append(script);
+  });
+ }
+ // Meta reports the chosen account and number in a message from facebook.com; the code arrives in the login callback
+ function login(FB,start){
+  return new Promise((resolve,reject)=>{
+   let code=null,picked=null,done=false;
+   const finish=(error,value)=>{if(done)return;done=true;removeEventListener('message',listen);clearTimeout(timer);error?reject(error):resolve(value);};
+   const ready=()=>{if(code&&picked)finish(null,{code,...picked});};
+   const listen=event=>{
+    if(!/^https:\/\/([a-z0-9-]+\.)*facebook\.com$/.test(event.origin))return;
+    let data;try{data=typeof event.data==='string'?JSON.parse(event.data):event.data;}catch{return;}
+    if(data?.type!=='WA_EMBEDDED_SIGNUP')return;
+    if(String(data.event).startsWith('FINISH')){picked={wabaId:data.data?.waba_id,phoneNumberId:data.data?.phone_number_id};ready();}
+    else if(data.event==='CANCEL')finish(Error(data.data?.error_message?'Meta stopped the setup: '+data.data.error_message:'Setup was closed before it finished. Nothing was connected.'));
+    else if(data.event==='ERROR')finish(Error('Meta reported an error: '+(data.data?.error_message||'unknown')+'. Nothing was connected.'));
+   };
+   addEventListener('message',listen);
+   const timer=setTimeout(()=>finish(Error('Facebook did not answer. Start again.')),15*60000);
+   FB.login(response=>{
+    code=response?.authResponse?.code||null;
+    if(!code)return finish(Error('Facebook login was cancelled. Nothing was connected.'));
+    // the account message normally comes first; give it a moment
+    setTimeout(()=>{if(!picked)finish(Error('Meta did not say which WhatsApp account you chose. Finish all steps in the Facebook window, then try again.'));},8000);
+    ready();
+   },{config_id:start.configId,response_type:'code',override_default_response_type:true,
+    extras:{setup:{},sessionInfoVersion:'3',...(start.mode==='business'?{featureType:'whatsapp_business_app_onboarding'}:{})}});
+  });
+ }
+ async function signup(ctx,mode,box,message,ticket){
+  message.textContent='Opening Facebook…';
+  const start=await request(ctx,'start',{mode});
+  const FB=await facebook(start.appId,start.version);
+  message.textContent='Finish the steps in the Facebook window…';
+  const result=await login(FB,start);
+  message.textContent='Checking the number with Meta…';
+  const auth={attemptId:start.attemptId,nonce:start.nonce};
+  const found=await request(ctx,'exchange',{...auth,code:result.code,wabaId:result.wabaId,phoneNumberId:result.phoneNumberId});
+  let phone=found.selected;
+  if(!phone){
+   if(ticket!==version)return;
+   phone=await new Promise(resolve=>{
+    box.replaceChildren(node('h4','Choose the number'),node('p','Meta shared these numbers. Pick the one this assistant answers.'));
+    const list=node('div');list.className='wa-numbers';
+    for(const n of found.numbers){const b=node('button',(n.name?n.name+' · ':'')+(n.number||n.id));b.type='button';b.onclick=()=>resolve(n.id);list.append(b);}
+    box.append(list);message.textContent='Choose a number.';
+   });
+  }
+  const chosen=found.numbers.find(n=>n.id===phone);
+  if(!await synvioConfirm('Connect '+(chosen?.number||'this number')+' to this assistant? Automatic replies start switched off.',{ok:'Connect number'}))throw Error('Not connected. You can start again any time.');
+  message.textContent='Connecting the number…';
+  await request(ctx,'finish',{...auth,phoneNumberId:phone,confirmed:true});
+ }
  async function load(ctx,ticket){
   panel.replaceChildren(node('h3','WhatsApp'),node('p','Checking connection…'));
   try{
@@ -39,7 +100,17 @@
      const inputs={};for(const [name,label,type] of [['wabaId','WhatsApp account ID','text'],['phoneNumberId','Phone number ID','text'],['token','Access token','password']]){const wrap=node('label',label),input=node('input');input.type=type;input.autocomplete='off';input.maxLength=name==='token'?4096:40;wrap.append(input);details.append(wrap);inputs[name]=input;}
      const connect=button('Connect number',async()=>{const body=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));body.confirmed=true;try{await request(ctx,'connect',body);}finally{inputs.token.value='';}});connect.disabled=!status.workspaceConnected;details.append(connect);panel.append(details);
     }
-    if(!connection)panel.append(node('p','Self-service Facebook signup is awaiting Meta provider setup. Administrator setup is for the initial connection.'));
+    if(!connection||expired){
+     const box=node('div');box.className='wa-signup';
+     if(status.configured){
+      box.append(node('h4','Connect with Facebook'),node('p','Log in with the Facebook account that manages your business. Meta lets you pick or create the WhatsApp Business account and number, then Synvio links it to this assistant.'));
+      const row=node('div');row.className='wa-actions';
+      const primary=button(expired?'Renew with Facebook':'Connect with Facebook',()=>signup(ctx,'new',box,message,ticket));primary.className='wa-primary';primary.disabled=!status.workspaceConnected;row.append(primary);
+      if(status.coexistence){const app=button('Use my WhatsApp Business app number',()=>signup(ctx,'business',box,message,ticket));app.disabled=!status.workspaceConnected;row.append(app);}
+      box.append(row);
+     }else box.append(node('p','Connect with Facebook is not switched on for this workspace yet. Use Administrator setup below, or ask your Synvio administrator.'));
+     const manual=panel.querySelector('details');manual?manual.before(box):panel.append(box);
+    }
    panel.append(button('Refresh status',async()=>{}),node('p','After connecting, publish this assistant and send a new message from a different WhatsApp account. Standard replies are available for 24 hours after a customer message.'));
   }catch(e){if(ticket===version)panel.replaceChildren(node('h3','WhatsApp'),node('p',e.message));}
  }
