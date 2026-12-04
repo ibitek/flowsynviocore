@@ -13,15 +13,14 @@
  function facebook(appId,version){
   if(window.FB)return Promise.resolve(window.FB);
   return sdk||=new Promise((resolve,reject)=>{
-   window.fbAsyncInit=()=>{window.FB.init({appId,autoLogAppEvents:true,xfbml:false,version});resolve(window.FB);};
+   window.fbAsyncInit=()=>{window.FB.init({appId,autoLogAppEvents:true,xfbml:true,version});resolve(window.FB);};
    const script=document.createElement('script');script.src='https://connect.facebook.net/en_US/sdk.js';script.async=true;script.crossOrigin='anonymous';
    script.onerror=()=>{sdk=null;reject(Error('Facebook could not be loaded. Allow connect.facebook.net (ad blockers can block it) and try again.'));};
    document.head.append(script);
   });
  }
  // Meta reports the chosen account and number in a message from facebook.com; the code arrives in the login callback
- const CALLBACK=location.origin+'/wa-callback.html';
- function login(win,start){
+ function login(FB,start){
   return new Promise((resolve,reject)=>{
    let code=null,picked=null,done=false;
    const finish=(error,value)=>{if(done)return;done=true;removeEventListener('message',listen);clearTimeout(timer);error?reject(error):resolve(value);};
@@ -37,36 +36,25 @@
    };
    addEventListener('message',listen);
    const timer=setTimeout(()=>finish(Error('Facebook did not answer. Start again.')),15*60000);
-   const back=event=>{
-    if(event.origin!==location.origin||event.data?.type!=='synvio-wa-oauth')return;
-    removeEventListener('message',back);clearInterval(watch);
-    if(event.data.state!==start.attemptId)return finish(Error('The Facebook answer did not match this setup. Start again.'));
-    code=typeof event.data.code==='string'?event.data.code:null;
-    if(!code)return finish(Error(event.data.error==='access_denied'?'Facebook login was cancelled. Nothing was connected.':'Facebook did not finish the setup. Nothing was connected.'));
+   FB.login(response=>{
+    code=response?.authResponse?.code||null;
+    if(!code)return finish(Error('Facebook login was cancelled. Nothing was connected.'));
     // the account message normally comes first; give it a moment
     setTimeout(()=>{if(!picked){picked={};ready();}},4000);
     ready();
-   };
-   addEventListener('message',back);
-   const url=new URL('https://www.facebook.com/'+start.version+'/dialog/oauth');
-   for(const [k,v] of Object.entries({client_id:start.appId,redirect_uri:CALLBACK,config_id:start.configId,response_type:'code',override_default_response_type:'true',state:start.attemptId,
-    extras:JSON.stringify({version:'v4',...(start.mode==='business'?{featureType:'whatsapp_business_app_onboarding'}:{})})}))url.searchParams.set(k,v);
-   if(!win||win.closed)return finish(Error('Your browser blocked the Facebook window. Allow pop-ups for flow.synviocore.xyz and try again.'));
-   win.location.href=url.href;
-   const watch=setInterval(()=>{if(win.closed&&!code){clearInterval(watch);setTimeout(()=>{if(!code)finish(Error('The Facebook window was closed before it finished. Nothing was connected.'));},1500);}},800);
+   },{config_id:start.configId,response_type:'code',override_default_response_type:true,
+    extras:{setup:{},...(start.mode==='business'?{featureType:'whatsapp_business_app_onboarding'}:{})}});
   });
  }
  async function signup(ctx,mode,box,message,ticket){
   message.textContent='Opening Facebook…';
-  // open the window during the click, or browsers block it
-  const win=open('about:blank','synvio-whatsapp','width=720,height=820');
-  let start;
-  try{start=await request(ctx,'start',{mode});}catch(error){win?.close();throw error;}
+  const start=await request(ctx,'start',{mode});
+  const FB=await facebook(start.appId,start.version);
   message.textContent='Finish the steps in the Facebook window…';
-  const result=await login(win,start).finally(()=>{try{win?.close();}catch{}});
+  const result=await login(FB,start);
   message.textContent='Checking the number with Meta…';
   const auth={attemptId:start.attemptId,nonce:start.nonce};
-  const found=await request(ctx,'exchange',{...auth,code:result.code,redirect:'callback',...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
+  const found=await request(ctx,'exchange',{...auth,code:result.code,page:location.origin+location.pathname,...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
   let phone=found.selected;
   if(!phone){
    if(ticket!==version)return;
