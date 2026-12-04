@@ -29,7 +29,8 @@
     if(!/^https:\/\/([a-z0-9-]+\.)*facebook\.com$/.test(event.origin))return;
     let data;try{data=typeof event.data==='string'?JSON.parse(event.data):event.data;}catch{return;}
     if(data?.type!=='WA_EMBEDDED_SIGNUP')return;
-    if(String(data.event).startsWith('FINISH')){picked={wabaId:data.data?.waba_id,phoneNumberId:data.data?.phone_number_id};ready();}
+    const info=data.data||{};
+    if(String(data.event).startsWith('FINISH')||info.waba_id){picked={wabaId:info.waba_id,phoneNumberId:info.phone_number_id};ready();}
     else if(data.event==='CANCEL')finish(Error(data.data?.error_message?'Meta stopped the setup: '+data.data.error_message:'Setup was closed before it finished. Nothing was connected.'));
     else if(data.event==='ERROR')finish(Error('Meta reported an error: '+(data.data?.error_message||'unknown')+'. Nothing was connected.'));
    };
@@ -39,10 +40,10 @@
     code=response?.authResponse?.code||null;
     if(!code)return finish(Error('Facebook login was cancelled. Nothing was connected.'));
     // the account message normally comes first; give it a moment
-    setTimeout(()=>{if(!picked)finish(Error('Meta did not say which WhatsApp account you chose. Finish all steps in the Facebook window, then try again.'));},8000);
+    setTimeout(()=>{if(!picked){picked={};ready();}},4000);
     ready();
    },{config_id:start.configId,response_type:'code',override_default_response_type:true,
-    extras:{setup:{},sessionInfoVersion:'3',...(start.mode==='business'?{featureType:'whatsapp_business_app_onboarding'}:{})}});
+    extras:{version:'v4',...(start.mode==='business'?{featureType:'whatsapp_business_app_onboarding'}:{})}});
   });
  }
  async function signup(ctx,mode,box,message,ticket){
@@ -53,7 +54,7 @@
   const result=await login(FB,start);
   message.textContent='Checking the number with Meta…';
   const auth={attemptId:start.attemptId,nonce:start.nonce};
-  const found=await request(ctx,'exchange',{...auth,code:result.code,wabaId:result.wabaId,phoneNumberId:result.phoneNumberId});
+  const found=await request(ctx,'exchange',{...auth,code:result.code,...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
   let phone=found.selected;
   if(!phone){
    if(ticket!==version)return;
