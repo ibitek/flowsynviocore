@@ -54,7 +54,7 @@
   const result=await login(FB,start);
   message.textContent='Checking the number with Meta…';
   const auth={attemptId:start.attemptId,nonce:start.nonce};
-  const found=await request(ctx,'exchange',{...auth,code:result.code,...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
+  const found=await request(ctx,'exchange',{...auth,code:result.code,page:location.origin+location.pathname,...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
   let phone=found.selected;
   if(!phone){
    if(ticket!==version)return;
