@@ -24,7 +24,8 @@
   return new Promise((resolve,reject)=>{
    let code=null,picked=null,done=false;
    const finish=(error,value)=>{if(done)return;done=true;removeEventListener('message',listen);clearTimeout(timer);error?reject(error):resolve(value);};
-   const ready=()=>{if(code&&picked)finish(null,{code,...picked});};
+   let redirect=null;
+   const ready=()=>{if(code&&picked)finish(null,{code,redirect,...picked});};
    const listen=event=>{
     if(!/^https:\/\/([a-z0-9-]+\.)*facebook\.com$/.test(event.origin))return;
     let data;try{data=typeof event.data==='string'?JSON.parse(event.data):event.data;}catch{return;}
@@ -36,6 +37,10 @@
    };
    addEventListener('message',listen);
    const timer=setTimeout(()=>finish(Error('Facebook did not answer. Start again.')),15*60000);
+   // The SDK binds the code to the redirect_uri of its window; Meta wants the same one at the exchange.
+   const open=window.open;
+   window.open=function(url,...rest){try{const r=new URL(String(url),location.href).searchParams.get('redirect_uri');if(r&&r.startsWith('https://staticxx.facebook.com/x/connect/xd_arbiter/'))redirect=r;}catch{}window.open=open;return open.call(window,url,...rest);};
+   setTimeout(()=>{if(window.open!==open)window.open=open;},5000);
    FB.login(response=>{
     code=response?.authResponse?.code||null;
     if(!code)return finish(Error('Facebook login was cancelled. Nothing was connected.'));
@@ -54,7 +59,7 @@
   const result=await login(FB,start);
   message.textContent='Checking the number with Meta…';
   const auth={attemptId:start.attemptId,nonce:start.nonce};
-  const found=await request(ctx,'exchange',{...auth,code:result.code,page:location.origin+location.pathname,...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
+  const found=await request(ctx,'exchange',{...auth,code:result.code,page:location.origin+location.pathname,...(result.redirect?{redirect:result.redirect}:{}),...(result.wabaId?{wabaId:result.wabaId}:{}),...(result.phoneNumberId?{phoneNumberId:result.phoneNumberId}:{})});
   let phone=found.selected;
   if(!phone){
    if(ticket!==version)return;
